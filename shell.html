@@ -333,7 +333,7 @@ const BASE = APP.records.map((a, i) => {
   return o;
 });
 const LOTS = APP.lots;
-const APP_VERSION = '2026.12.21.9';   // version de ce fichier, affichée et comparée au manifeste
+const APP_VERSION = '2026.12.21.10';   // version de ce fichier, affichée et comparée au manifeste
 const EMBEDDED = !!(APP.meta && APP.meta.embedded);   // les chiffres sont dans l'application
 const LS_KEY = 'finalog.dash.v1';
 const SILO_COUNT = 16;   // silos 1..16
@@ -1192,6 +1192,7 @@ function dataCardHTML() {
             <label class="fld" style="margin-bottom:8px">État des silos
               <input class="inp" data-s="linkEtat" value="${esc(s.linkEtat || '')}" placeholder="https://1drv.ms/x/..."></label>
             <div class="note">Ces deux liens restent sur cet appareil, ils ne sont jamais publiés. Si l’un change, collez le nouveau ici puis synchronisez.</div>
+            <div class="note" style="margin-top:6px">Sur téléphone, la synchronisation se lance uniquement avec le bouton : l’application lit vos classeurs sans rien afficher. Si OneDrive ne répond pas, les chiffres déjà présents restent en place.</div>
           </div>
         </details>
       </div>
@@ -2035,11 +2036,17 @@ function parseLots(aoa) {
 }
 
 /* ================= INIT ================= */
+function isPhone() {
+  try { return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+}
 function scheduleAutoSync() {
   const emb = (typeof EMBEDDED !== 'undefined' && EMBEDDED);
   const pub = String(S.settings.publicLink || '').trim();
   const lLiv = String(S.settings.linkLiv || '').trim();
   if (emb && !pub && !lLiv) return;
+  /* Sur telephone, la lecture des classeurs passe par OneDrive et peut faire
+     apparaitre une fenetre : elle ne se lance donc que sur le bouton. */
+  if (isPhone()) return;
   const ready = () => { if (S.settings.syncBusy) return false; if (pub || lLiv) return true; const a = authState(); return a.signedIn && !a.expired; };
   setTimeout(() => { if (ready()) doSync(true); }, 2500);
   setInterval(() => {
