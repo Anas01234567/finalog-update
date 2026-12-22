@@ -336,7 +336,7 @@ const BASE = APP.records.map((a, i) => {
   return o;
 });
 const LOTS = APP.lots;
-const APP_VERSION = '2026.12.21.16';   // version de ce fichier, affichée et comparée au manifeste
+const APP_VERSION = '2026.12.21.17';   // version de ce fichier, affichée et comparée au manifeste
 const EMBEDDED = !!(APP.meta && APP.meta.embedded);   // les chiffres sont dans l'application
 const LS_KEY = 'finalog.dash.v1';
 const SILO_COUNT = 16;   // silos 1..16
@@ -2339,7 +2339,9 @@ async function checkUpdate(manual) {
     return;
   }
   const br = updBridge();
+  let etape = 'adresse';
   try {
+    etape = 'manifeste';
     const man = verifyManifest(JSON.parse(await fetchText(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now())));
     S.settings.lastUpdateCheck = Date.now();
     if (cmpVer(man.version, APP_VERSION) <= 0) {
@@ -2354,6 +2356,7 @@ async function checkUpdate(manual) {
       if (manual) toast('Version ' + man.version + ' disponible');
       return;
     }
+    etape = 'téléchargement';
     const html = await fetchText(man.url);
     if (html.length < 50000 || html.lastIndexOf('</html>') < 0) throw new Error('fichier incomplet');
     if (sha256hex(html) !== String(man.sha256).toLowerCase()) throw new Error('empreinte incorrecte');
@@ -2361,13 +2364,14 @@ async function checkUpdate(manual) {
     const ready = injectData(html);
     S.settings.lastUpdateNote = 'Version ' + man.version + ' en cours d’installation…';
     save(); render();
+    etape = 'écriture du fichier';
     const res = await br.apply(ready);
     if (!res || res.ok === false) throw new Error((res && res.error) || 'écriture impossible');
     S.settings.lastUpdateNote = 'Version ' + man.version + ' installée';
     save();
   } catch (e) {
     S.settings.lastUpdateCheck = Date.now();
-    S.settings.lastUpdateNote = 'Échec : ' + (e && e.message ? e.message : 'erreur réseau');
+    S.settings.lastUpdateNote = 'Échec (' + etape + ') : ' + (e && e.message ? e.message : 'erreur réseau');
     save(); render();
     if (manual) toast('Vérification impossible');
   }
