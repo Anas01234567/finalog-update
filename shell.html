@@ -333,7 +333,7 @@ const BASE = APP.records.map((a, i) => {
   return o;
 });
 const LOTS = APP.lots;
-const APP_VERSION = '2026.12.21.10';   // version de ce fichier, affichée et comparée au manifeste
+const APP_VERSION = '2026.12.21.11';   // version de ce fichier, affichée et comparée au manifeste
 const EMBEDDED = !!(APP.meta && APP.meta.embedded);   // les chiffres sont dans l'application
 const LS_KEY = 'finalog.dash.v1';
 const SILO_COUNT = 16;   // silos 1..16
@@ -366,14 +366,15 @@ let S = {
   settings: { ...DEFAULTS },
   locked: false,
   siloOpen: null,
-  pivot: { dir: 'all', mode: 'all' }
+  pivot: { dir: 'all', mode: 'all' },
+  tr: { from: '', to: '', q: '', dir: 'all', mode: 'all' }
 };
 
 /* ---------------- persistence ---------------- */
 function save() {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify({
-      edits: S.edits, added: S.added, del: S.del, settings: S.settings, filters: S.filters
+      edits: S.edits, added: S.added, del: S.del, settings: S.settings, filters: S.filters, tr: S.tr
     }));
   } catch (e) { /* quota / mode privé */ }
 }
@@ -385,6 +386,7 @@ function load() {
     S.edits = d.edits || {}; S.added = d.added || []; S.del = d.del || {};
     S.settings = { ...DEFAULTS, ...(d.settings || {}) };
     if (d.filters) S.filters = { ...S.filters, ...d.filters };
+    if (d.tr) S.tr = { ...S.tr, ...d.tr };
   } catch (e) { }
 }
 
@@ -1108,8 +1110,8 @@ function viewNavires() {
 }
 
 /* ---------- CLIENTS & PRODUITS ---------- */
-function pivotTable(rows, keyFn, label) {
-  const { dir, mode } = S.pivot;
+function pivotTable(rows, keyFn, label) { return pivotCore(rows, keyFn, label, S.pivot.dir, S.pivot.mode); }
+function pivotCore(rows, keyFn, label, dir, mode) {
   const sel = rows.filter(r =>
     (dir === 'all' || r.d === (dir === 'liv' ? 1 : 0)) &&
     (mode === 'all' || r.t === (mode === 'camion' ? 0 : 1)));
@@ -1168,9 +1170,58 @@ function viewClients() {
   <div class="card mt16">
     <div class="card-h"><div><h3 class="card-t">Produits</h3><div class="card-s">Tonnage par mois (t)</div></div></div>
     ${pivotTable(rows, r => r.pr || '—', 'Produit')}
-  </div>`;
+  </div>
+  ${transportCard()}`;
 }
 
+
+
+/* ---------- TRANSPORTEURS ---------- */
+function trRows() {
+  const tr = S.tr || {};
+  const from = tr.from || '', to = tr.to || '';
+  const q = String(tr.q || '').trim().toLowerCase();
+  return view().filter(r => {
+    const d = String(r.dt || '').slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (tr.dir === 'rec' && r.d !== 0) return false;
+    if (tr.dir === 'liv' && r.d !== 1) return false;
+    if (tr.mode === 'camion' && r.t !== 0) return false;
+    if (tr.mode === 'wagon' && r.t !== 1) return false;
+    if (q && String(r.tr || '').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+function transportCard() {
+  const tr = S.tr || {};
+  const rows = trRows();
+  return `<div class="card mt16">
+    <div class="card-h">
+      <div><h3 class="card-t">Transporteurs</h3><div class="card-s">Tonnage par mois (t)</div></div>
+      <div class="right no-print">
+        <div class="presets" data-act="trDir">
+          <button data-v="all" class="${tr.dir === 'all' ? 'on' : ''}">Tout</button>
+          <button data-v="rec" class="${tr.dir === 'rec' ? 'on' : ''}">Réception</button>
+          <button data-v="liv" class="${tr.dir === 'liv' ? 'on' : ''}">Livraison</button>
+        </div>
+        <div class="presets" data-act="trMode">
+          <button data-v="all" class="${tr.mode === 'all' ? 'on' : ''}">Camions + wagons</button>
+          <button data-v="camion" class="${tr.mode === 'camion' ? 'on' : ''}">Camions</button>
+          <button data-v="wagon" class="${tr.mode === 'wagon' ? 'on' : ''}">Wagons</button>
+        </div>
+        <button class="btn sm" data-act="exportTr">CSV</button>
+      </div>
+    </div>
+    <div class="filters" style="border-top:0;padding-top:0">
+      <label class="fld">Du<input class="inp" type="date" data-t="from" value="${esc(tr.from || '')}"></label>
+      <label class="fld">Au<input class="inp" type="date" data-t="to" value="${esc(tr.to || '')}"></label>
+      <label class="fld" style="flex:1;min-width:190px">Recherche<input class="inp" type="search" data-t="q" value="${esc(tr.q || '')}" placeholder="nom du transporteur…"></label>
+      <button class="btn sm" data-act="trReset">Réinitialiser</button>
+    </div>
+    ${pivotCore(rows, r => r.tr || '—', 'Transporteur', 'all', 'all')}
+  </div>`;
+}
 
 function dataCardHTML() {
   return `    <div class="card">
@@ -1429,6 +1480,10 @@ document.addEventListener('click', e => {
   if (act === 'pivotDir') { S.pivot.dir = el.dataset.v; render(); return; }
   if (act === 'pivotMode') { S.pivot.mode = el.dataset.v; render(); return; }
   if (act === 'exportPivot') { exportPivot(); return; }
+  if (act === 'trDir') { S.tr.dir = el.dataset.v; save(); render(); return; }
+  if (act === 'trMode') { S.tr.mode = el.dataset.v; save(); render(); return; }
+  if (act === 'trReset') { S.tr = { from: '', to: '', q: '', dir: 'all', mode: 'all' }; save(); render(); return; }
+  if (act === 'exportTr') { exportTr(); return; }
   if (act === 'checkUpdate') { checkUpdate(true); return; }
   if (act === 'rollback') { rollbackUpdate(); return; }
   if (act === 'login') { startLogin(); return; }
@@ -1446,10 +1501,17 @@ document.addEventListener('change', e => {
     if (v > 0) S.settings.caps[cp] = v; else delete S.settings.caps[cp];
     save(); render(); return;
   }
+  const tt = e.target.dataset.t;
+  if (tt) { S.tr[tt] = e.target.value; save(); render(); return; }
   if (f) { S.filters[f] = e.target.value; S.page = 1; save(); render(); }
   if (s) { S.settings[s] = (s === 'capacity') ? parseFloat(e.target.value) || 80000 : e.target.value; save(); render(); }
 });
 document.addEventListener('input', e => {
+  if (e.target.dataset.t === 'q') {
+    S.tr.q = e.target.value;
+    clearTimeout(window._tq); window._tq = setTimeout(() => { save(); render(); const inp = document.querySelector('[data-t="q"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }, 260);
+    return;
+  }
   if (e.target.dataset.f === 'q') {
     S.filters.q = e.target.value; S.page = 1;
     clearTimeout(window._q); window._q = setTimeout(() => { save(); render(); const inp = document.querySelector('[data-f="q"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }, 260);
@@ -1648,6 +1710,23 @@ function exportPivot() {
   download('FINALOG_clients_' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   toast('Tableau exporté');
 }
+
+function exportTr() {
+  const rows = trRows();
+  const keys = Array.from(new Set(rows.map(r => r.tr || '—'))).sort();
+  const lines = [['TRANSPORTEUR'].concat(MONTHS).concat(['TOTAL']).join(';')];
+  let gtot = 0;
+  for (const k of keys) {
+    const cells = new Array(12).fill(0);
+    rows.filter(r => (r.tr || '—') === k).forEach(r => { const mi = parseInt(r.dt.slice(5, 7), 10) - 1; if (mi >= 0 && mi < 12) cells[mi] += r.n || 0; });
+    const tot = cells.reduce((x, y) => x + y, 0); gtot += tot;
+    lines.push([k].concat(cells.map(c => (c / 1000).toFixed(2).replace('.', ','))).concat([(tot / 1000).toFixed(2).replace('.', ',')]).join(';'));
+  }
+  lines.push(['TOTAL'].concat(new Array(12).fill('')).concat([(gtot / 1000).toFixed(2).replace('.', ',')]).join(';'));
+  download('FINALOG_transporteurs_' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('Tableau des transporteurs exporté');
+}
+
 function backup() {
   const data = { v: 1, at: new Date().toISOString(), edits: S.edits, added: S.added, del: S.del, settings: { capacity: S.settings.capacity, syncUrl: S.settings.syncUrl, siloUrl: S.settings.siloUrl, pw: S.settings.pw } };
   download('FINALOG_sauvegarde_' + todayISO() + '.json', JSON.stringify(data), 'application/json');
