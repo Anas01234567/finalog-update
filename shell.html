@@ -313,6 +313,9 @@ td.mono{font-variant-numeric:tabular-nums}
   .card{break-inside:avoid;box-shadow:none}
   .wrap{padding:0;max-width:none}
 }
+
+/* sous-ligne d'une cellule : nombre de camions / wagons */
+.cell-sub{font-size:var(--t-11);color:var(--ink3);line-height:1.35;margin-top:2px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -333,7 +336,7 @@ const BASE = APP.records.map((a, i) => {
   return o;
 });
 const LOTS = APP.lots;
-const APP_VERSION = '2026.12.21.11';   // version de ce fichier, affichée et comparée au manifeste
+const APP_VERSION = '2026.12.21.15';   // version de ce fichier, affichée et comparée au manifeste
 const EMBEDDED = !!(APP.meta && APP.meta.embedded);   // les chiffres sont dans l'application
 const LS_KEY = 'finalog.dash.v1';
 const SILO_COUNT = 16;   // silos 1..16
@@ -1110,20 +1113,35 @@ function viewNavires() {
 }
 
 /* ---------- CLIENTS & PRODUITS ---------- */
-function pivotTable(rows, keyFn, label) { return pivotCore(rows, keyFn, label, S.pivot.dir, S.pivot.mode); }
-function pivotCore(rows, keyFn, label, dir, mode) {
+function pivotTable(rows, keyFn, label) { return pivotCore(rows, keyFn, label, S.pivot.dir, S.pivot.mode, false); }
+function pivotCore(rows, keyFn, label, dir, mode, withCounts) {
   const sel = rows.filter(r =>
     (dir === 'all' || r.d === (dir === 'liv' ? 1 : 0)) &&
     (mode === 'all' || r.t === (mode === 'camion' ? 0 : 1)));
   const months = new Array(12).fill(0).map(() => ({}));
   const totals = new Map();
+  const cnt = new Array(12).fill(0).map(() => ({}));
+  const totCnt = new Map();
   for (const r of sel) {
     const k = keyFn(r);
     const mi = parseInt(r.dt.slice(5, 7), 10) - 1;
     if (mi < 0 || mi > 11) continue;
     months[mi][k] = (months[mi][k] || 0) + (r.n || 0);
     totals.set(k, (totals.get(k) || 0) + (r.n || 0));
+    if (withCounts) {
+      const c0 = cnt[mi][k] || (cnt[mi][k] = { c: 0, w: 0 });
+      if (r.t === 1) c0.w++; else c0.c++;
+      const tc = totCnt.get(k) || { c: 0, w: 0 };
+      if (r.t === 1) tc.w++; else tc.c++;
+      totCnt.set(k, tc);
+    }
   }
+  const nb = (o) => {
+    if (!o) return '';
+    if (o.c && o.w) return o.c + ' cam. · ' + o.w + ' wag.';
+    if (o.w) return o.w + ' wag.';
+    return o.c + ' cam.';
+  };
   const keys = Array.from(totals.keys()).sort((a, b) => totals.get(b) - totals.get(a));
   const colTot = months.map(m => Object.values(m).reduce((s, v) => s + v, 0));
   const grand = colTot.reduce((s, v) => s + v, 0);
@@ -1133,9 +1151,11 @@ function pivotCore(rows, keyFn, label, dir, mode) {
   const body = keys.map(k => {
     const cells = activeMonths.map(i => {
       const v = months[i][k] || 0;
-      return `<td class="r">${v ? t1(v) : '<span class="muted">—</span>'}</td>`;
+      const sub = withCounts ? nb(cnt[i][k]) : '';
+      return `<td class="r">${v ? t1(v) : '<span class="muted">—</span>'}${sub ? `<div class="cell-sub">${sub}</div>` : ''}</td>`;
     }).join('');
-    return `<tr><td>${esc(k)}</td>${cells}<td class="r"><b>${t1(totals.get(k))}</b></td></tr>`;
+    const subT = withCounts ? nb(totCnt.get(k)) : '';
+    return `<tr><td>${esc(k)}</td>${cells}<td class="r"><b>${t1(totals.get(k))}</b>${subT ? `<div class="cell-sub">${subT}</div>` : ''}</td></tr>`;
   }).join('');
   const foot = `<tr class="total"><td>Total</td>${activeMonths.map(i => `<td class="r">${t1(colTot[i])}</td>`).join('')}<td class="r">${t1(grand)}</td></tr>`;
 
@@ -1198,7 +1218,7 @@ function transportCard() {
   const rows = trRows();
   return `<div class="card mt16">
     <div class="card-h">
-      <div><h3 class="card-t">Transporteurs</h3><div class="card-s">Tonnage par mois (t)</div></div>
+      <div><h3 class="card-t">Transporteurs</h3><div class="card-s">Tonnage par mois (t), et nombre de camions / wagons</div></div>
       <div class="right no-print">
         <div class="presets" data-act="trDir">
           <button data-v="all" class="${tr.dir === 'all' ? 'on' : ''}">Tout</button>
@@ -1219,7 +1239,7 @@ function transportCard() {
       <label class="fld" style="flex:1;min-width:190px">Recherche<input class="inp" type="search" data-t="q" value="${esc(tr.q || '')}" placeholder="nom du transporteur…"></label>
       <button class="btn sm" data-act="trReset">Réinitialiser</button>
     </div>
-    ${pivotCore(rows, r => r.tr || '—', 'Transporteur', 'all', 'all')}
+    ${pivotCore(rows, r => r.tr || '—', 'Transporteur', 'all', 'all', true)}
   </div>`;
 }
 
@@ -1297,11 +1317,10 @@ function updateCardHTML() {
           <dt>Dernière vérification</dt><dd>${updWhen(s.lastUpdateCheck)}</dd>
         </div>
         <div class="hstack" style="flex-wrap:wrap">
-          <button class="btn primary" data-act="checkUpdate">Vérifier maintenant</button>
-          ${(typeof hasPrevious === 'function' && hasPrevious()) ? '<button class="btn" data-act="rollback">Revenir à la version précédente</button>' : ''}
+          <button class="btn" data-act="checkUpdate">Vérifier maintenant</button>
           ${s.lastUpdateNote ? `<span class="muted" style="font-size:11.5px">${esc(s.lastUpdateNote)}</span>` : ''}
         </div>
-        <div class="note" style="margin-top:10px">L’application interroge une adresse fixe. Si une version plus récente y est publiée, elle est téléchargée, son empreinte et sa signature sont vérifiées, puis elle s’applique à la prochaine ouverture. Un fichier qui ne correspond pas est refusé, et la version précédente reste disponible. Sans réseau, la version installée continue de fonctionner.</div>
+        <div class="note" style="margin-top:10px">À l’ouverture, l’application vérifie l’adresse fixe. Si une version plus récente y est publiée, elle est téléchargée, son empreinte et sa signature sont vérifiées, puis elle est écrite dans un fichier de l’application et chargée comme une page neuve : vos chiffres, votre code et vos réglages sont conservés. Si la nouvelle page ne s’affiche pas, la version installée revient d’elle-même.</div>
       </div>
     </div>
 
@@ -1417,6 +1436,7 @@ function shell() {
         ${BASE.length || LOTS.length
           ? '<b>Données au ' + dmy(APP.meta.generated) + '</b><br>' + n(BASE.length) + ' pesées · ' + n(LOTS.length) + ' lots'
           : '<b>Aucune donnée</b><br>connectez-vous pour synchroniser'}
+        <br><span style="opacity:.75">version ${APP_VERSION}</span>
       </div>
     </aside>
     <div class="main">
@@ -1452,6 +1472,10 @@ function render() {
   const sc = document.getElementById('syncChip');
   if (sc) { sc.textContent = S.settings.lastSync ? 'Synchro ' + S.settings.lastSync : ((typeof EMBEDDED !== 'undefined' && EMBEDDED) ? 'Données au ' + dmy(APP.meta.generated) : 'Aucune donnée'); sc.title = S.settings.lastSyncNote || ''; }
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  if (!window.__updReadySent) {
+    window.__updReadySent = 1;
+    setTimeout(function () { try { if (typeof updReady === 'function') updReady(); } catch (e) { } }, 400);
+  }
 }
 
 /* ================= ÉVÉNEMENTS ================= */
@@ -2269,22 +2293,32 @@ function injectData(html) {
   return html.replace(re, function (m, a, b) { return a + safe + b; });
 }
 
-/* Au démarrage : charger la version téléchargée si elle est plus récente et
-   si son contenu est intact. Sinon la version fournie reste utilisée. */
+/* Au démarrage : plus aucune substitution de document. La nouvelle version
+   est écrite dans un fichier de l'application et chargée comme une page
+   neuve par la coque (Electron / WebView) ; ici on purge seulement ce que
+   les anciennes versions avaient stocké. */
 function applyStoredUpdate() {
-  let u;
-  try { u = storedUpdate(); } catch (e) { return false; }
-  if (!u || !u.html || !u.version) return false;
-  if (cmpVer(u.version, APP_VERSION) <= 0) return false;
-  if (u.sha256 && sha256hex(u.html) !== String(u.sha256).toLowerCase()) return false;
   try {
-    if (sessionStorage.getItem(UPD_APPLIED)) return false;   // une seule bascule par session
-    sessionStorage.setItem(UPD_APPLIED, '1');
-  } catch (e) { /* stockage indisponible : on tente quand même une fois */ }
+    localStorage.removeItem(UPD_KEY);
+    localStorage.removeItem(UPD_PREV);
+    sessionStorage.removeItem(UPD_APPLIED);
+  } catch (e) { }
+  return false;
+}
+
+/* Prévient la coque que la page s'est bien affichée (elle annule alors le
+   retour automatique vers la version installée). */
+function updReady() {
   try {
-    document.open(); document.write(injectData(u.html)); document.close();
-    return true;
-  } catch (e) { return false; }
+    if (window.FINALOG_UPD && typeof window.FINALOG_UPD.ready === 'function') window.FINALOG_UPD.ready();
+  } catch (e) { }
+}
+
+/* La coque sait écrire un fichier et recharger la page : sans elle, on ne
+   remplace rien. */
+function updBridge() {
+  if (typeof window === 'undefined') return null;
+  return (window.FINALOG_UPD && typeof window.FINALOG_UPD.apply === 'function') ? window.FINALOG_UPD : null;
 }
 
 async function fetchText(url) { return await netGetText(url); }
@@ -2304,6 +2338,7 @@ async function checkUpdate(manual) {
     if (manual) toast('Aucune adresse de mise à jour');
     return;
   }
+  const br = updBridge();
   try {
     const man = verifyManifest(JSON.parse(await fetchText(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now())));
     S.settings.lastUpdateCheck = Date.now();
@@ -2313,15 +2348,23 @@ async function checkUpdate(manual) {
       if (manual) toast('Déjà à jour · ' + APP_VERSION);
       return;
     }
+    if (!br) {
+      S.settings.lastUpdateNote = 'Version ' + man.version + ' disponible : une nouvelle application vous sera envoyée.';
+      save(); render();
+      if (manual) toast('Version ' + man.version + ' disponible');
+      return;
+    }
     const html = await fetchText(man.url);
     if (html.length < 50000 || html.lastIndexOf('</html>') < 0) throw new Error('fichier incomplet');
     if (sha256hex(html) !== String(man.sha256).toLowerCase()) throw new Error('empreinte incorrecte');
-    const cur = localStorage.getItem(UPD_KEY);
-    if (cur) localStorage.setItem(UPD_PREV, cur);
-    localStorage.setItem(UPD_KEY, JSON.stringify({ version: man.version, at: Date.now(), html, sha256: man.sha256 }));
-    S.settings.lastUpdateNote = 'Version ' + man.version + ' téléchargée — elle s’applique à la prochaine ouverture';
+    /* les chiffres de l'appareil sont réinjectés ici, jamais publiés */
+    const ready = injectData(html);
+    S.settings.lastUpdateNote = 'Version ' + man.version + ' en cours d’installation…';
     save(); render();
-    toast('Mise à jour ' + man.version + ' prête');
+    const res = await br.apply(ready);
+    if (!res || res.ok === false) throw new Error((res && res.error) || 'écriture impossible');
+    S.settings.lastUpdateNote = 'Version ' + man.version + ' installée';
+    save();
   } catch (e) {
     S.settings.lastUpdateCheck = Date.now();
     S.settings.lastUpdateNote = 'Échec : ' + (e && e.message ? e.message : 'erreur réseau');
