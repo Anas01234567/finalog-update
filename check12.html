@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#E8622C">
+<meta name="description" content="FINALOG — tableau de bord silos, réception et livraison">
+<title>FINALOG — Tableau de bord</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  /* surfaces — neutral grey, no blue tint */
+  --bg:#F7F8FA; --surface:#FFFFFF; --surface-2:#FAFAFB; --surface-3:#F3F4F6;
+  /* borders */
+  --line:#E5E7EB; --line-soft:#EFF0F3; --line-strong:#D4D7DD;
+  /* ink */
+  --ink:#0A0C10; --ink2:#4B5563; --ink3:#6B7280;
+  /* one accent, used for state and emphasis only */
+  --brand:#E8622C; --brand-d:#C4501D; --brand-soft:#FEF1EB;
+  /* semantic */
+  --rec:#2563EB; --rec-soft:#EFF4FF;
+  --liv:#E8622C; --liv-soft:#FEF1EB;
+  --ok:#047857; --ok-soft:#ECFDF5;
+  --warn:#B45309; --warn-soft:#FFFBEB;
+  --danger:#B42318; --danger-soft:#FEF3F2;
+  /* geometry */
+  --r:8px; --r-sm:6px; --r-xs:4px;
+  --sh:0 1px 2px rgba(10,12,16,.04);
+  --sh-md:0 4px 12px rgba(10,12,16,.06);
+  --sh-lg:0 16px 40px rgba(10,12,16,.16);
+  --sidebar:232px;
+  --topbar:56px;
+  /* type scale */
+  --t-10:10.5px; --t-11:11px; --t-12:12px; --t-13:13px; --t-14:14px; --t-16:16px; --t-20:20px; --t-28:28px;
+}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:var(--t-13); line-height:1.5;
+  font-feature-settings:"cv05" 1,"cv11" 1;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.num,table,.kpi-v,.sc-val,.gauge-big,.hbar-val,.kv dd{font-variant-numeric:tabular-nums}
+button{font-family:inherit;font-feature-settings:inherit}
+a{color:inherit}
+
+/* ---------- shell ---------- */
+.app{display:flex;min-height:100vh}
+.sidebar{
+  width:var(--sidebar);flex:0 0 var(--sidebar);background:var(--surface);
+  border-right:1px solid var(--line);position:sticky;top:0;height:100vh;
+  display:flex;flex-direction:column;padding:16px 12px 12px;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
+.brand-mark{width:28px;height:28px;flex:0 0 28px;border-radius:var(--r-sm);background:var(--brand);display:grid;place-items:center}
+.brand-name{font-weight:700;letter-spacing:.09em;font-size:13px;line-height:1.1}
+.brand-sub{font-size:var(--t-10);color:var(--ink3);letter-spacing:.05em;margin-top:2px;text-transform:uppercase;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:1px}
+.nav-label{font-size:var(--t-10);font-weight:600;letter-spacing:.08em;color:var(--ink3);text-transform:uppercase;padding:16px 8px 6px}
+.nav-item{
+  display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:var(--r-sm);
+  color:var(--ink2);font-weight:550;font-size:var(--t-13);cursor:pointer;border:0;background:none;
+  text-align:left;width:100%;transition:background .12s,color .12s;position:relative;
+}
+.nav-item svg{width:16px;height:16px;flex:0 0 16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.nav-item:hover{background:var(--surface-3);color:var(--ink)}
+.nav-item.on{background:var(--surface-3);color:var(--ink);font-weight:600}
+.nav-item.on::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;width:2px;border-radius:0 2px 2px 0;background:var(--brand)}
+.side-foot{margin-top:auto;padding:12px 8px 4px;border-top:1px solid var(--line-soft);font-size:var(--t-11);color:var(--ink3);line-height:1.6}
+.side-foot b{color:var(--ink2);font-weight:600;font-size:var(--t-11)}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  position:sticky;top:0;z-index:15;background:var(--surface);
+  border-bottom:1px solid var(--line);
+  padding:0 24px;min-height:var(--topbar);display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.page-title{font-size:var(--t-20);font-weight:650;letter-spacing:-.02em;margin:0;line-height:1.2}
+.page-sub{font-size:var(--t-12);color:var(--ink3);margin-top:2px}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wrap{padding:24px 24px 56px;max-width:1400px;width:100%}
+
+/* ---------- controls ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--surface);color:var(--ink2);
+  font-size:var(--t-12);font-weight:550;cursor:pointer;white-space:nowrap;transition:.12s;
+}
+.btn:hover{border-color:var(--line-strong);background:var(--surface-2);color:var(--ink)}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-d);border-color:var(--brand-d);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--surface-3)}
+.btn.sm{height:28px;padding:0 10px;font-size:var(--t-11)}
+.btn.danger{color:var(--danger);border-color:#F3C6C1}
+.btn.danger:hover{background:var(--danger-soft)}
+.sel,.inp{
+  height:32px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);
+  color:var(--ink);font-size:var(--t-12);padding:0 10px;font-family:inherit;outline:none;min-width:0;
+  transition:border-color .12s,box-shadow .12s;
+}
+.sel:hover,.inp:hover{border-color:var(--line-strong)}
+.sel:focus,.inp:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(232,98,44,.14)}
+.inp::placeholder{color:var(--ink3)}
+label.fld{display:flex;flex-direction:column;gap:6px;font-size:var(--t-10);font-weight:600;color:var(--ink3);
+  letter-spacing:.04em;text-transform:uppercase}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:var(--r-xs);
+  font-size:var(--t-11);font-weight:550;background:var(--surface-3);color:var(--ink2);border:1px solid var(--line);
+  white-space:nowrap;
+}
+.chip.rec{background:var(--rec-soft);color:#1D4ED8;border-color:#DBE6FE}
+.chip.liv{background:var(--liv-soft);color:var(--brand-d);border-color:#FADFD2}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:#CDEEE2}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:#F5E3B8}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:0 0 6px}
+
+/* ---------- cards ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.card-h{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:48px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.card-t{font-size:var(--t-13);font-weight:600;letter-spacing:-.005em;margin:0;color:var(--ink)}
+.card-s{font-size:var(--t-11);color:var(--ink3);margin-top:1px}
+.card-b{padding:16px}
+.card-h .right{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:16px}
+.grid.settings{align-items:start}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:1.55fr 1fr}
+.mt12{margin-top:12px}
+.mt16{margin-top:16px}
+.mt24{margin-top:24px}
+
+/* ---------- kpi : lecture type salle de contrôle ---------- */
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;position:relative}
+.kpi-k{font-size:var(--t-11);font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
+.kpi-v{font-size:var(--t-28);font-weight:650;letter-spacing:-.03em;margin:8px 0 4px;line-height:1.1;display:flex;align-items:baseline;gap:6px}
+.kpi-v small{font-size:var(--t-14);font-weight:500;color:var(--ink3);letter-spacing:0;margin-left:1px}
+.kpi-s{font-size:var(--t-11);color:var(--ink3);line-height:1.45}
+.kpi-s b{color:var(--ink2);font-weight:600}
+.kpi-bar{height:3px;border-radius:99px;background:var(--line-soft);margin-top:12px;overflow:hidden}
+.kpi-bar>i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+
+/* ---------- charts ---------- */
+.chart{width:100%;display:block;overflow:visible}
+.chart text{font-family:inherit;font-variant-numeric:tabular-nums}
+.axis-l{font-size:var(--t-10);fill:var(--ink3)}
+.grid-l{stroke:var(--line-soft);stroke-width:1}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--t-11);color:var(--ink2);align-items:center}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:middle}
+.hbar-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin-bottom:12px}
+.hbar-lab{font-size:var(--t-12);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.hbar-val{font-size:var(--t-12);font-weight:600;color:var(--ink)}
+.hbar-track{grid-column:1/-1;height:4px;border-radius:99px;background:var(--line-soft);overflow:hidden}
+.hbar-track>i{display:block;height:100%;border-radius:99px}
+.hbars-2{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+@media(max-width:760px){.hbars-2{grid-template-columns:1fr}}
+
+/* ---------- silos dessinés ---------- */
+.silo-visual-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.silo-visual-grid.big{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.silo-card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px 10px 12px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;transition:border-color .12s,background .12s;font-family:inherit}
+.silo-card:hover{border-color:var(--line-strong);background:var(--surface-2)}
+.silo-card.empty{background:var(--surface-2);border-style:dashed}
+.silo-card.over{border-color:#F3C6C1;background:var(--danger-soft)}
+.silo-card.neg{border-color:#F3C6C1;background:var(--danger-soft)}
+.sc-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sc-n{font-size:var(--t-10);font-weight:600;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase}
+.sc-flag{display:inline-flex;align-items:center;color:var(--danger)}
+.sc-flag svg{width:9px;height:9px;fill:currentColor}
+.silo-art{width:76px;height:142px;display:block;margin:4px 0 4px}
+.silo-visual-grid.big .silo-art{width:84px;height:158px}
+.sc-val{font-size:var(--t-14);font-weight:650;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:3px}
+.sc-val small{font-size:var(--t-11);color:var(--ink3);font-weight:500}
+.sc-lvl{font-size:var(--t-11);font-weight:550;color:var(--ink2)}
+.sc-lvl.bad{color:var(--danger)}
+.sc-sub{font-size:var(--t-10);color:var(--ink3);text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.silo-visual-grid.compact{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.silo-visual-grid.compact .silo-card{padding:9px 5px 10px}
+.silo-visual-grid.compact .silo-art{width:54px;height:100px;margin:2px 0 2px}
+.silo-visual-grid.compact .sc-val{font-size:var(--t-12)}
+.silo-visual-grid.compact .sc-val small{font-size:var(--t-10)}
+.silo-visual-grid.compact .sc-sub{display:none}
+@media(max-width:1100px){.silo-visual-grid,.silo-visual-grid.big{grid-template-columns:repeat(3,minmax(0,1fr))}.silo-visual-grid.compact{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.silo-visual-grid,.silo-visual-grid.big{grid-template-columns:repeat(2,minmax(0,1fr))}.silo-visual-grid.compact{grid-template-columns:repeat(3,minmax(0,1fr))}.silo-visual-grid.compact .silo-art{width:44px;height:82px}}
+.over-txt{color:var(--danger);font-weight:600}
+
+/* ---------- table ---------- */
+.tbl-wrap{overflow:auto;border-radius:0 0 var(--r) var(--r);max-height:none}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--t-12)}
+thead th{
+  position:sticky;top:0;background:var(--surface-2);z-index:2;text-align:left;
+  font-size:var(--t-11);font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;
+  padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+thead th.r{text-align:right}
+thead th.sortable{cursor:pointer;user-select:none}
+thead th.sortable:hover{color:var(--ink2)}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--line-soft);white-space:nowrap;color:var(--ink);font-size:var(--t-12)}
+tbody td.r{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:var(--surface-2)}
+tbody tr.grp td{background:var(--surface-2);font-weight:600;color:var(--ink2)}
+tbody tr.total td{background:var(--surface-2);font-weight:600;border-top:1px solid var(--line)}
+td.mono{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink3)}
+.trunc{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.tbl-foot{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line-soft);font-size:var(--t-11);color:var(--ink3);flex-wrap:wrap}
+.pager{margin-left:auto;display:flex;gap:6px;align-items:center}
+
+/* ---------- filtres ---------- */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.filters .inp[type=date]{width:140px}
+.filters .sel{max-width:156px}
+.filters .spacer{flex:1}
+.presets{display:flex;gap:2px;background:var(--surface-3);border:1px solid var(--line-soft);border-radius:var(--r-sm);padding:2px}
+.presets button{border:0;background:none;font-size:var(--t-11);font-weight:550;color:var(--ink3);padding:5px 9px;border-radius:var(--r-xs);cursor:pointer;transition:.12s}
+.presets button:hover{color:var(--ink)}
+.presets button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--sh)}
+
+/* ---------- modal ---------- */
+.scrim{position:fixed;inset:0;background:rgba(10,12,16,.44);z-index:60;display:grid;place-items:center;padding:18px}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-lg);width:min(660px,100%);max-height:92vh;overflow:auto}
+.modal-h{padding:16px 20px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:10px}
+.modal-h h3{margin:0;font-size:var(--t-14);font-weight:600;letter-spacing:-.01em}
+.modal-b{padding:18px 20px}
+.modal-f{padding:12px 20px;border-top:1px solid var(--line-soft);display:flex;gap:8px;justify-content:flex-end;background:var(--surface-2);border-radius:0 0 10px 10px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.note{font-size:var(--t-11);color:var(--ink3);line-height:1.6}
+
+/* ---------- verrou ---------- */
+.lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:grid;place-items:center;padding:20px}
+.lock-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:28px;width:min(348px,100%);box-shadow:var(--sh-md);text-align:center}
+.lock-card .brand-mark{margin:0 auto 16px;width:36px;height:36px}
+.lock-card h2{margin:0 0 4px;font-size:var(--t-16);font-weight:650;letter-spacing:-.015em}
+.lock-card p{margin:0 0 16px;font-size:var(--t-12);color:var(--ink3);line-height:1.5}
+.lock-card input{width:100%;height:40px;text-align:center;letter-spacing:.16em;font-size:var(--t-14);border:1px solid var(--line);border-radius:var(--r-sm);outline:none;font-family:inherit}
+.lock-card input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(232,98,44,.14)}
+.lock-card .btn{width:100%;justify-content:center;height:38px;margin-top:12px}
+.err{color:var(--danger);font-size:var(--t-11);min-height:16px;margin-top:8px}
+
+/* ---------- divers ---------- */
+.empty-state{padding:40px 20px;text-align:center;color:var(--ink3);font-size:var(--t-12)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:var(--r-sm);
+  font-size:var(--t-12);font-weight:550;z-index:200;box-shadow:var(--sh-lg);opacity:0;transition:.18s;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(-4px)}
+.sep{height:1px;background:var(--line-soft);margin:20px 0}
+.hstack{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:var(--t-12)}
+.kv dt{color:var(--ink3)}
+.kv dd{margin:0;font-weight:600;text-align:right}
+.cap-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media(max-width:900px){.cap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);
+  background:var(--warn-soft);border:1px solid #F5E3B8;color:#7A3B08;font-size:var(--t-12);line-height:1.55}
+.banner b{font-weight:600}
+
+
+/* bandeau de session Microsoft */
+.authbar{display:flex;gap:10px;align-items:center;margin:16px 24px 0;padding:10px 14px;border-radius:var(--r);
+  background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:var(--t-12);line-height:1.5}
+.authbar svg{flex:none;width:16px;height:16px;color:var(--ink3)}
+.authbar b{font-weight:600;color:var(--ink)}
+.authbar .btn{margin-left:10px}
+.authbar.warn{background:var(--warn-soft);border-color:#F5E3B8;color:#7A3B08}
+.authbar.warn svg{color:var(--warn)}
+@media(max-width:900px){.authbar{margin:12px 14px 0;flex-wrap:wrap}}
+
+/* ligne d'alerte discrète sur les données (ex. livraison > réception sur un silo) */
+.datanote{display:flex;gap:9px;align-items:flex-start;margin-top:12px;padding:10px 14px;border-radius:var(--r);
+  background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:var(--t-12);line-height:1.55}
+.datanote svg{flex:none;width:14px;height:14px;margin-top:2px;color:var(--ink3);stroke-width:1.5}
+.datanote b{font-weight:600;color:var(--ink)}
+.datanote .muted{margin-left:4px}
+
+@media(max-width:1080px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g21{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){
+  :root{--sidebar:0px}
+  .app{flex-direction:column}
+  .sidebar{width:100%;flex:none;height:auto;position:static;border-right:0;border-bottom:1px solid var(--line);padding:12px 12px 0;flex-direction:column}
+  .brand{padding:2px 4px 12px}
+  .nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:11px;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav-label{display:none}
+  .nav-item{width:auto;flex:0 0 auto;padding:0 12px;font-size:var(--t-12)}
+  .nav-item.on::before{display:none}
+  .nav-item span{white-space:nowrap}
+  .side-foot{display:none}
+  .topbar{padding:10px 16px}
+  .wrap{padding:16px 14px 44px}
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  .kpi-v{font-size:var(--t-20)}
+  .form-grid{grid-template-columns:1fr}
+}
+
+@media(max-width:620px){
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .kpi{padding:12px 12px 13px}
+  .kpi-k{font-size:var(--t-10)}
+  .kpi-v{font-size:20px;margin:6px 0 3px;gap:4px}
+  .kpi-v small{font-size:var(--t-11)}
+  .kpi-s{font-size:var(--t-10)}
+  .card-b{padding:12px}
+  .card-h{padding:0 12px}
+}
+@media print{
+  .sidebar,.topbar,.filters,.no-print{display:none!important}
+  body{background:#fff}
+  .card{break-inside:avoid;box-shadow:none}
+  .wrap{padding:0;max-width:none}
+}
+</style>
+</head>
+<body>
+<script id="appdata" type="application/json">{"meta": {"generated": "2026-12-22", "sourceFile": "apercu", "siloFile": "apercu", "count": 72, "embedded": true}, "fields": ["t", "d", "dt", "dto", "m", "e", "p", "n", "c", "s", "pr", "nv", "tr", "lo"], "records": [[0, 0, "2026-01-11 08:25", "2026-01-11 08:25", "2186", 0.0, 0.0, 52850.97, "CLIENT A", "6", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-01-02 14:13", "2026-01-02 14:13", "2408", 0.0, 0.0, 37345.83, "CLIENT A", "4", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-01-18 12:03", "2026-01-18 12:03", "4657", 0.0, 0.0, 45225.04, "CLIENT C", "1", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-01-19 12:03", "2026-01-19 12:03", "1763", 0.0, 0.0, 42266.6, "CLIENT A", "5", "BLÉ", "NAVIRE X", "TRANSWIN", "LOT"], [0, 1, "2026-01-05 14:07", "2026-01-05 14:07", "3961", 0.0, 0.0, 24122.23, "CLIENT C", "11", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-01-12 07:35", "2026-01-12 07:35", "1976", 0.0, 0.0, 44760.38, "CLIENT B", "11", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [1, 1, "2026-01-14 18:20", "2026-01-14 18:20", "8424", 0.0, 0.0, 34463.29, "CLIENT A", "13", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-01-23 18:15", "2026-01-23 18:15", "5919", 0.0, 0.0, 41007.86, "CLIENT B", "12", "BLÉ", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-01-10 15:04", "2026-01-10 15:04", "9387", 0.0, 0.0, 36724.91, "CLIENT B", "3", "BLÉ", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-01-14 06:42", "2026-01-14 06:42", "6140", 0.0, 0.0, 33604.89, "CLIENT B", "10", "BLÉ", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-01-19 18:29", "2026-01-19 18:29", "2533", 0.0, 0.0, 57787.24, "CLIENT B", "12", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-01-03 06:46", "2026-01-03 06:46", "8301", 0.0, 0.0, 31383.82, "CLIENT B", "11", "BLÉ", "NAVIRE X", "ONCF", "LOT"], [0, 0, "2026-01-01 13:22", "2026-01-01 13:22", "2918", 0.0, 0.0, 39747.72, "CLIENT A", "13", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-05 17:15", "2026-01-05 17:15", "7405", 0.0, 0.0, 56672.65, "CLIENT B", "2", "MAÏS", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-15 12:35", "2026-01-15 12:35", "3243", 0.0, 0.0, 52771.19, "CLIENT C", "5", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-14 11:43", "2026-01-14 11:43", "4780", 0.0, 0.0, 26036.84, "CLIENT A", "3", "MAÏS", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-22 09:00", "2026-01-22 09:00", "3987", 0.0, 0.0, 30509.86, "CLIENT A", "3", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-18 11:39", "2026-01-18 11:39", "3056", 0.0, 0.0, 47619.75, "CLIENT C", "10", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-01-22 17:03", "2026-01-22 17:03", "7428", 0.0, 0.0, 35922.79, "CLIENT B", "2", "BLÉ", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-01-21 12:03", "2026-01-21 12:03", "2103", 0.0, 0.0, 59386.7, "CLIENT B", "3", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-01-11 15:03", "2026-01-11 15:03", "1003", 0.0, 0.0, 42671.34, "CLIENT C", "2", "BLÉ", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-01-20 06:04", "2026-01-20 06:04", "7164", 0.0, 0.0, 25942.02, "CLIENT B", "6", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-01-12 13:07", "2026-01-12 13:07", "8996", 0.0, 0.0, 59724.11, "CLIENT B", "8", "BLÉ", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-01-10 07:09", "2026-01-10 07:09", "6613", 0.0, 0.0, 49614.05, "CLIENT B", "14", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-02-06 14:01", "2026-02-06 14:01", "9654", 0.0, 0.0, 34470.1, "CLIENT C", "9", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-02-25 14:19", "2026-02-25 14:19", "5278", 0.0, 0.0, 40735.87, "CLIENT A", "6", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 1, "2026-02-18 14:49", "2026-02-18 14:49", "4654", 0.0, 0.0, 44529.13, "CLIENT A", "13", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-02-27 12:47", "2026-02-27 12:47", "4275", 0.0, 0.0, 40705.55, "CLIENT B", "12", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 1, "2026-02-01 18:17", "2026-02-01 18:17", "5246", 0.0, 0.0, 27745.8, "CLIENT C", "6", "BLÉ", "NAVIRE X", "TRANSWIN", "LOT"], [0, 1, "2026-02-26 17:22", "2026-02-26 17:22", "2319", 0.0, 0.0, 28818.49, "CLIENT A", "8", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [1, 0, "2026-02-11 09:30", "2026-02-11 09:30", "8855", 0.0, 0.0, 56367.97, "CLIENT B", "13", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-02-03 16:07", "2026-02-03 16:07", "4265", 0.0, 0.0, 39121.31, "CLIENT A", "7", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-02-11 07:51", "2026-02-11 07:51", "8588", 0.0, 0.0, 36055.47, "CLIENT A", "12", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-02-06 08:01", "2026-02-06 08:01", "8624", 0.0, 0.0, 52260.08, "CLIENT A", "10", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-02-16 16:59", "2026-02-16 16:59", "3554", 0.0, 0.0, 41946.4, "CLIENT A", "1", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-02-26 17:41", "2026-02-26 17:41", "9627", 0.0, 0.0, 49979.85, "CLIENT A", "7", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [0, 1, "2026-02-27 09:01", "2026-02-27 09:01", "4486", 0.0, 0.0, 31718.67, "CLIENT A", "13", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-02-11 10:34", "2026-02-11 10:34", "3147", 0.0, 0.0, 22436.18, "CLIENT C", "6", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-02-22 15:52", "2026-02-22 15:52", "9219", 0.0, 0.0, 25230.53, "CLIENT A", "9", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-02-01 13:49", "2026-02-01 13:49", "1064", 0.0, 0.0, 51041.56, "CLIENT A", "3", "MAÏS", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-02-16 15:46", "2026-02-16 15:46", "2011", 0.0, 0.0, 33039.29, "CLIENT C", "9", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-02-16 18:49", "2026-02-16 18:49", "1930", 0.0, 0.0, 29939.77, "CLIENT B", "1", "MAÏS", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-02-17 13:35", "2026-02-17 13:35", "2038", 0.0, 0.0, 37729.94, "CLIENT C", "9", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 1, "2026-02-17 09:44", "2026-02-17 09:44", "8411", 0.0, 0.0, 40326.25, "CLIENT B", "9", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 1, "2026-02-23 14:56", "2026-02-23 14:56", "4319", 0.0, 0.0, 53599.99, "CLIENT A", "7", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-02-13 13:20", "2026-02-13 13:20", "4942", 0.0, 0.0, 37133.55, "CLIENT A", "11", "BLÉ", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-02-26 07:57", "2026-02-26 07:57", "6999", 0.0, 0.0, 25719.16, "CLIENT A", "8", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 1, "2026-02-24 07:25", "2026-02-24 07:25", "3667", 0.0, 0.0, 59594.86, "CLIENT A", "3", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 1, "2026-03-14 14:25", "2026-03-14 14:25", "7902", 0.0, 0.0, 27829.79, "CLIENT B", "2", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 1, "2026-03-12 06:21", "2026-03-12 06:21", "8216", 0.0, 0.0, 48126.06, "CLIENT B", "6", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-03-20 10:32", "2026-03-20 10:32", "2848", 0.0, 0.0, 59403.33, "CLIENT A", "2", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-03-09 10:02", "2026-03-09 10:02", "5430", 0.0, 0.0, 50231.06, "CLIENT B", "14", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-03-27 10:25", "2026-03-27 10:25", "9791", 0.0, 0.0, 56766.86, "CLIENT C", "8", "ORGE", "NAVIRE X", "TRANSWIN", "LOT"], [0, 0, "2026-03-11 07:17", "2026-03-11 07:17", "4003", 0.0, 0.0, 37012.68, "CLIENT A", "5", "MAÏS", "NAVIRE X", "TRANSWIN", "LOT"], [1, 1, "2026-03-21 07:51", "2026-03-21 07:51", "2372", 0.0, 0.0, 44327.1, "CLIENT A", "2", "BLÉ", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-03-28 07:29", "2026-03-28 07:29", "6556", 0.0, 0.0, 59772.24, "CLIENT B", "5", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-03-05 06:33", "2026-03-05 06:33", "2793", 0.0, 0.0, 58768.51, "CLIENT B", "1", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-03-07 10:40", "2026-03-07 10:40", "9701", 0.0, 0.0, 50379.93, "CLIENT B", "8", "ORGE", "NAVIRE X", "ONCF", "LOT"], [1, 1, "2026-03-22 08:17", "2026-03-22 08:17", "1297", 0.0, 0.0, 59779.96, "CLIENT A", "1", "MAÏS", "NAVIRE X", "ONCF", "LOT"], [1, 0, "2026-03-24 14:35", "2026-03-24 14:35", "9425", 0.0, 0.0, 38990.43, "CLIENT B", "2", "ORGE", "NAVIRE X", "ONCF", "LOT"], [0, 1, "2026-03-27 16:27", "2026-03-27 16:27", "9944", 0.0, 0.0, 53384.56, "CLIENT B", "9", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-03-23 09:14", "2026-03-23 09:14", "4254", 0.0, 0.0, 53291.46, "CLIENT C", "12", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-03-05 12:22", "2026-03-05 12:22", "3126", 0.0, 0.0, 20570.21, "CLIENT C", "12", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-03-14 08:03", "2026-03-14 08:03", "7240", 0.0, 0.0, 54821.51, "CLIENT C", "5", "ORGE", "NAVIRE X", "DIVERS", "LOT"], [0, 0, "2026-03-08 17:18", "2026-03-08 17:18", "8527", 0.0, 0.0, 27414.08, "CLIENT B", "8", "MAÏS", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-03-09 11:21", "2026-03-09 11:21", "5005", 0.0, 0.0, 21377.87, "CLIENT B", "4", "BLÉ", "NAVIRE X", "DIVERS", "LOT"], [0, 1, "2026-03-06 06:21", "2026-03-06 06:21", "2374", 0.0, 0.0, 38985.75, "CLIENT C", "11", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-03-08 14:49", "2026-03-08 14:49", "2488", 0.0, 0.0, 30566.75, "CLIENT A", "3", "BLÉ", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-03-19 06:25", "2026-03-19 06:25", "5909", 0.0, 0.0, 32169.78, "CLIENT A", "2", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-03-31 14:54", "2026-03-31 14:54", "7381", 0.0, 0.0, 50572.45, "CLIENT C", "8", "MAÏS", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-03-10 17:39", "2026-03-10 17:39", "1717", 0.0, 0.0, 52994.29, "CLIENT C", "9", "ORGE", "NAVIRE X", "AC T.L", "LOT"], [0, 0, "2026-03-14 17:44", "2026-03-14 17:44", "9581", 0.0, 0.0, 50114.69, "CLIENT C", "14", "MAÏS", "NAVIRE X", "AC T.L", "LOT"]], "lots": []}</script>
+<script>'use strict';
+/* =========================================================
+   FINALOG — Tableau de bord silos & flux
+   Données : LIVRAISON_RECEPTION_CAMIONS_WAGONS_2026.xlsx
+             ETAT LES SILO.xlsx
+   ========================================================= */
+const APP = JSON.parse(document.getElementById('appdata').textContent);
+const FIELDS = APP.fields;
+function keyOf(r) { return r.t + '|' + r.dt + '|' + r.m + '|' + Math.round(r.n || 0); }
+const BASE = APP.records.map((a, i) => {
+  const o = { id: 'b' + i };
+  FIELDS.forEach((k, j) => { o[k] = a[j]; });
+  o.k = keyOf(o);
+  return o;
+});
+const LOTS = APP.lots;
+const APP_VERSION = '2026.12.21.12';   // version de ce fichier, affichée et comparée au manifeste
+const EMBEDDED = !!(APP.meta && APP.meta.embedded);   // les chiffres sont dans l'application
+const LS_KEY = 'finalog.dash.v1';
+const SILO_COUNT = 16;   // silos 1..16
+
+const DEFAULTS = {
+  capacity: 5500,               // capacité par silo (t) — silos 1 à 14
+  caps: { '15': 1500, '16': 1500 }, // exceptions : silos 15 et 16
+  syncUrl: '',                 // lien du classeur camions / wagons (facultatif)
+  siloUrl: '',                 // lien de l'etat des silos (facultatif)
+  drivePath: 'ANAS/CLIENT/SILO', // dossier OneDrive des deux classeurs
+  publicLink: (APP.meta && APP.meta.publicLink) || '',   // lien dossier partage (facultatif)
+  linkLiv: (APP.meta && APP.meta.linkLiv) || '',         // lien public du classeur camions / wagons
+  linkEtat: (APP.meta && APP.meta.linkEtat) || '',       // lien public de l'etat des silos
+  lastSyncAt: 0,
+  syncBusy: false,
+  pw: '',                       // empreinte du mot de passe
+  pwAsked: false,               // le code a-t-il deja ete propose ?
+  lastSync: '',
+  lastSyncNote: '',
+  updateUrl: '',                // URL du manifeste de mise à jour (JSON)
+  lastUpdateCheck: 0,
+  lastUpdateNote: ''
+};
+
+let S = {
+  tab: 'overview',
+  filters: { from: '', to: '', dir: 'all', mode: 'all', prod: 'all', client: 'all', silo: 'all', q: '' },
+  page: 1, pageSize: 60, sort: { key: 'dt', dir: -1 },
+  edits: {}, added: [], del: {},
+  settings: { ...DEFAULTS },
+  locked: false,
+  siloOpen: null,
+  pivot: { dir: 'all', mode: 'all' },
+  tr: { from: '', to: '', q: '', dir: 'all', mode: 'all' }
+};
+
+/* ---------------- persistence ---------------- */
+function save() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      edits: S.edits, added: S.added, del: S.del, settings: S.settings, filters: S.filters, tr: S.tr
+    }));
+  } catch (e) { /* quota / mode privé */ }
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    S.edits = d.edits || {}; S.added = d.added || []; S.del = d.del || {};
+    S.settings = { ...DEFAULTS, ...(d.settings || {}) };
+    if (d.filters) S.filters = { ...S.filters, ...d.filters };
+    if (d.tr) S.tr = { ...S.tr, ...d.tr };
+  } catch (e) { }
+}
+
+/* ---------------- formatting ---------------- */
+const nf0raw = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const nf2raw = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf1raw = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const sp = v => String(v).replace(/[\u202f\u00a0]/g, ' ');
+const nf0 = { format: v => sp(nf0raw.format(v)) };
+const nf2 = { format: v => sp(nf2raw.format(v)) };
+const nf1 = { format: v => sp(nf1raw.format(v)) };
+function t(kg) { return nf2.format((kg || 0) / 1000); }          // kg -> "12 345,67"
+function t1(kg) { return nf1.format((kg || 0) / 1000); }
+function n(v) { return nf0.format(v || 0); }
+function pct(v, d = 0) { return nf1.format(v).replace(',0', '') + ' %'; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const MONTHS_S = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+function dmy(iso) { if (!iso) return '—'; const p = iso.slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function dm(iso) { if (!iso) return '—'; const p = iso.slice(0, 10).split('-'); return p[2] + '/' + p[1]; }
+function todayISO() { const d = new Date(); return d.toISOString().slice(0, 10); }
+
+/* ---------------- records ---------------- */
+function allRecords() {
+  const out = [];
+  for (let i = 0; i < BASE.length; i++) {
+    const r = BASE[i];
+    if (S.del[r.k]) continue;
+    const e = S.edits[r.k];
+    out.push(e ? Object.assign({}, r, e) : r);
+  }
+  for (const a of S.added) out.push(a);
+  return out;
+}
+function passFilter(r, f) {
+  if (f.from && r.dt.slice(0, 10) < f.from) return false;
+  if (f.to && r.dt.slice(0, 10) > f.to) return false;
+  if (f.dir !== 'all' && r.d !== (f.dir === 'liv' ? 1 : 0)) return false;
+  if (f.mode !== 'all' && r.t !== (f.mode === 'camion' ? 0 : 1)) return false;
+  if (f.prod !== 'all' && r.pr !== f.prod) return false;
+  if (f.client !== 'all' && r.c !== f.client) return false;
+  if (f.silo !== 'all' && r.s !== f.silo) return false;
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    const hay = (r.m + ' ' + r.c + ' ' + r.nv + ' ' + r.lo + ' ' + r.tr + ' ' + r.pr + ' ' + r.s).toLowerCase();
+    if (hay.indexOf(q) < 0) return false;
+  }
+  return true;
+}
+function view(f) { return allRecords().filter(r => passFilter(r, f || S.filters)); }
+
+/* ---------------- aggregation ---------------- */
+function sum(rows, k) { let s = 0; for (const r of rows) s += (r[k] || 0); return s; }
+function groupBy(rows, keyFn) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyFn(r);
+    let g = m.get(k);
+    if (!g) { g = { key: k, n: 0, kg: 0, rows: [] }; m.set(k, g); }
+    g.n++; g.kg += (r.n || 0); g.rows.push(r);
+  }
+  return m;
+}
+function byMonth(rows) {
+  const out = [];
+  for (let i = 0; i < 12; i++) out.push({ m: i, rec: 0, liv: 0, recN: 0, livN: 0, recC: 0, recW: 0, livC: 0, livW: 0, recCN: 0, recWN: 0, livCN: 0, livWN: 0 });
+  for (const r of rows) {
+    const mi = parseInt(r.dt.slice(5, 7), 10) - 1;
+    if (mi < 0 || mi > 11) continue;
+    const o = out[mi], kg = r.n || 0;
+    if (r.d === 0) {
+      o.rec += kg; o.recN++;
+      if (r.t === 1) { o.recW += kg; o.recWN++; } else { o.recC += kg; o.recCN++; }
+    } else {
+      o.liv += kg; o.livN++;
+      if (r.t === 1) { o.livW += kg; o.livWN++; } else { o.livC += kg; o.livCN++; }
+    }
+  }
+  return out;
+}
+function recapByMonth(rows) {
+  // reproduit l'onglet « par mois » : camions / wagons / total par sens
+  const out = [];
+  for (let i = 0; i < 12; i++) out.push({ m: i, lcN: 0, lcKg: 0, lwN: 0, lwKg: 0, rcN: 0, rcKg: 0, rwN: 0, rwKg: 0 });
+  for (const r of rows) {
+    const mi = parseInt(r.dt.slice(5, 7), 10) - 1;
+    if (mi < 0 || mi > 11) continue;
+    const o = out[mi];
+    if (r.d === 1) { if (r.t === 0) { o.lcN++; o.lcKg += r.n || 0; } else { o.lwN++; o.lwKg += r.n || 0; } }
+    else { if (r.t === 0) { o.rcN++; o.rcKg += r.n || 0; } else { o.rwN++; o.rwKg += r.n || 0; } }
+  }
+  return out;
+}
+function siloCap(silo) {
+  const c = S.settings.caps && S.settings.caps[String(silo)];
+  return (c && c > 0) ? c : (S.settings.capacity || 5500);
+}
+function siloStock() {
+  // Stock actuel par silo = lot marqué « En stock à ce jour » dans ETAT LES SILO.
+  // Réception et livraison sont des cumuls d'activité (année en cours), jamais du stock :
+  // un silo est vidé puis rempli plusieurs fois, donc rec - liv ne veut pas dire « ce qui reste ».
+  const map = new Map();
+  const blank = k => ({ silo: k, rec: 0, liv: 0, recN: 0, livN: 0, kg: 0, lots: [], cur: null });
+  for (let i = 1; i <= SILO_COUNT; i++) map.set(String(i), blank(String(i)));
+  for (const r of allRecords()) {
+    const k = String(r.s || '').trim();
+    if (!k) continue;
+    if (!map.has(k)) map.set(k, blank(k));
+    const g = map.get(k);
+    if (r.d === 0) { g.rec += r.n || 0; g.recN++; } else { g.liv += r.n || 0; g.livN++; }
+  }
+  const arr = Array.from(map.values());
+  arr.forEach(g => {
+    g.lots = lotsOfSilo(g.silo);
+    g.cur = g.lots.filter(l => (l.obs || '').toLowerCase().indexOf('en stock') === 0)[0] || null;
+    g.lotKg = g.cur ? g.cur.stock : 0;
+    // livraisons du même silo datées APRÈS l'arrivée du lot en cours :
+    // l'ETAT LES SILO ne les connaît pas encore, la pesée les connaît.
+    g.livAfter = 0;
+    if (g.cur && g.cur.date) {
+      for (const r of allRecords()) {
+        if (r.d !== 1) continue;
+        if (String(r.s || '').trim() !== String(g.silo)) continue;
+        if (String(r.dt || '').slice(0, 10) > String(g.cur.date).slice(0, 10)) g.livAfter += r.n || 0;
+      }
+    }
+    g.kg = Math.max(0, g.lotKg - g.livAfter);
+  });
+  arr.sort((a, b) => (parseInt(a.silo) || 99) - (parseInt(b.silo) || 99));
+  const total = arr.reduce((s, x) => s + x.kg, 0);
+  const recTotal = arr.reduce((s, x) => s + x.rec, 0);
+  const livTotal = arr.reduce((s, x) => s + x.liv, 0);
+  const recN = arr.reduce((s, x) => s + x.recN, 0);
+  const livN = arr.reduce((s, x) => s + x.livN, 0);
+  return { silos: arr, total, recTotal, livTotal, recN, livN };
+}
+function siloDeclared(silo) {
+  let kg = 0;
+  for (const l of LOTS) {
+    if (String(l.silo) !== String(silo)) continue;
+    if ((l.obs || '').toLowerCase().indexOf('en stock') === 0) kg += l.stock;
+  }
+  return kg;
+}
+function declaredTotal() {
+  let kg = 0;
+  for (const l of LOTS) if ((l.obs || '').toLowerCase().indexOf('en stock') === 0) kg += l.stock;
+  return kg;
+}
+function lotsOfSilo(silo) {
+  return LOTS.filter(l => String(l.silo) === String(silo));
+}
+function produits(rows) { return Array.from(groupBy(rows, r => r.pr || '—').values()).sort((a, b) => b.kg - a.kg); }
+function clients(rows) { return Array.from(groupBy(rows, r => r.c || '—').values()).sort((a, b) => b.kg - a.kg); }
+function navires(rows) { return Array.from(groupBy(rows, r => r.nv || '—').values()).sort((a, b) => b.kg - a.kg); }
+
+/* ================= charts (SVG, sans dépendance) ================= */
+function chartBars(labels, series) {
+  const W = 720, H = 250, pl = 52, pr = 10, pt = 12, pb = 26;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  let mx = 0;
+  series.forEach(s => s.values.forEach(v => { if (v > mx) mx = v; }));
+  const max = Math.max(1000, Math.ceil(mx / 1000000) * 1000);
+  const nb = labels.length, bw = iw / nb, k = series.length;
+  const bar = Math.min(20, (bw * 0.68) / k);
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = pt + ih - (ih * i / 4);
+    g += `<line class="grid-l" x1="${pl}" y1="${y.toFixed(1)}" x2="${W - pr}" y2="${y.toFixed(1)}"/>`;
+    g += `<text class="axis-l" x="${pl - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end">${nf0.format(max * i / 4)}</text>`;
+  }
+  labels.forEach((lab, i) => {
+    const cx = pl + bw * i + bw / 2;
+    const totalW = k * bar + (k - 1) * 3;
+    series.forEach((sr, j) => {
+      const v = sr.values[i] || 0;
+      const h = ih * (v / 1000) / max;
+      const x = cx - totalW / 2 + j * (bar + 3);
+      if (v > 0) g += `<rect x="${x.toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${bar.toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="3" fill="${sr.color}"><title>${lab} · ${sr.name} ${t(v)} t (${n(sr.counts ? sr.counts[i] : 0)} pesees)</title></rect>`;
+    });
+    g += `<text class="axis-l" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+  });
+  g += `<line x1="${pl}" y1="${pt + ih}" x2="${W - pr}" y2="${pt + ih}" stroke="var(--line)" stroke-width="1"/>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tonnage par mois">${g}</svg>`;
+}
+
+function chartDonut(items, total) {
+  const R = 54, C = 2 * Math.PI * R, cx = 70, cy = 70;
+  let off = 0, g = '';
+  const sumv = items.reduce((s, x) => s + x.kg, 0) || 1;
+  items.forEach(it => {
+    const frac = it.kg / sumv, len = C * frac;
+    g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${it.color}" stroke-width="16"
+      stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"
+      transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.label)} · ${t(it.kg)} t (${(frac * 100).toFixed(1)} %)</title></circle>`;
+    off += len;
+  });
+  return `<svg class="chart" viewBox="0 0 140 140" style="max-width:150px">${g}
+    <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${nf0.format((total || sumv) / 1000)}</text>
+    <text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="9.5" fill="var(--ink3)">tonnes</text></svg>`;
+}
+
+function hbars(items, color, fmt) {
+  const max = Math.max(1, ...items.map(i => i.kg));
+  return items.map(i => `<div class="hbar-row">
+    <div class="hbar-lab" title="${esc(i.key)}">${esc(i.key)}</div>
+    <div class="hbar-val">${fmt ? fmt(i) : t(i.kg) + ' t'}</div>
+    <div class="hbar-track"><i style="width:${(i.kg / max * 100).toFixed(1)}%;background:${color}"></i></div>
+  </div>`).join('');
+}
+
+const PROD_COLORS = { 'BT': '#1B6FD1', 'MAÏS': '#D99A0B', 'BD': '#7A5AF8', 'ORGE': '#0E9384', 'BTF': '#8A94A6' };
+const PROD_LABEL = { 'BT': 'BT — blé tendre', 'BD': 'BD — blé dur', 'MAÏS': 'Maïs', 'ORGE': 'Orge', 'BTF': 'BT fourrager' };
+const PROD_SHORT = { 'BT': 'BT', 'BD': 'BD', 'MAÏS': 'Maïs', 'ORGE': 'Orge', 'BTF': 'BTF' };
+function prodColor(p) { return PROD_COLORS[p] || '#98A2B3'; }
+function prodLabel(p) { return PROD_LABEL[p] || p; }
+
+/* ================= petits composants ================= */
+function kpi(label, value, sub, barPct) {
+  return `<div class="kpi">
+    <div class="kpi-k">${label}</div>
+    <div class="kpi-v">${value}</div>
+    <div class="kpi-s">${sub || ''}</div>
+    ${barPct != null ? `<div class="kpi-bar"><i style="width:${Math.min(100, barPct).toFixed(1)}%"></i></div>` : ''}
+  </div>`;
+}
+function chipDir(d) { return d === 1 ? '<span class="chip liv">Livraison</span>' : '<span class="chip rec">Réception</span>'; }
+function chipMode(m) { return m === 1 ? '<span class="chip">Wagon</span>' : '<span class="chip">Camion</span>'; }
+
+function optList(values, sel, allLabel) {
+  return `<option value="all">${esc(allLabel)}</option>` + values.map(v =>
+    `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
+}
+
+function toast(msg) {
+  let el = document.querySelector('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2400);
+}
+
+/* ================= VUES ================= */
+function matrixFlux(rows) {
+  const rec = rows.filter(r => r.d === 0), liv = rows.filter(r => r.d === 1);
+  const rw = rec.filter(r => r.t === 1), rc = rec.filter(r => r.t === 0);
+  const lw = liv.filter(r => r.t === 1), lc = liv.filter(r => r.t === 0);
+  const cell = (r, color) => `<td class="r"><b style="color:${color}">${t(sum(r, 'n'))}</b><div class="muted" style="font-size:11px">${n(r.length)} pesées</div></td>`;
+  return `<div class="tbl-wrap"><table>
+    <thead><tr><th></th><th class="r">Wagons</th><th class="r">Camions</th><th class="r">Total</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip rec">Réception</span></td>${cell(rw, 'var(--rec)')}${cell(rc, 'var(--rec)')}<td class="r"><b>${t(sum(rec, 'n'))}</b><div class="muted" style="font-size:11px">${n(rec.length)} pesées</div></td></tr>
+      <tr><td><span class="chip liv">Livraison</span></td>${cell(lw, 'var(--brand)')}${cell(lc, 'var(--brand)')}<td class="r"><b>${t(sum(liv, 'n'))}</b><div class="muted" style="font-size:11px">${n(liv.length)} pesées</div></td></tr>
+    </tbody>
+    <tfoot><tr class="total"><td>Total</td><td class="r">${t(sum(rw, 'n') + sum(lw, 'n'))}</td><td class="r">${t(sum(rc, 'n') + sum(lc, 'n'))}</td><td class="r">${t(sum(rows, 'n'))}</td></tr></tfoot>
+  </table></div>`;
+}
+
+function chartRec(months) {
+  return chartBars(MONTHS_S, [
+    { name: 'Camions', color: '#1B6FD1', values: months.map(m => m.recC), counts: months.map(m => m.recCN) },
+    { name: 'Wagons', color: '#0E9384', values: months.map(m => m.recW), counts: months.map(m => m.recWN) }
+  ]);
+}
+function chartLiv(months) {
+  return chartBars(MONTHS_S, [
+    { name: 'Camions', color: '#E8622C', values: months.map(m => m.livC), counts: months.map(m => m.livCN) },
+    { name: 'Wagons', color: '#D99A0B', values: months.map(m => m.livW), counts: months.map(m => m.livWN) }
+  ]);
+}
+
+function viewOverview() {
+  const rows = view();
+  const rec = rows.filter(r => r.d === 0), liv = rows.filter(r => r.d === 1);
+  const st = siloStock();
+  const months = byMonth(rows);
+  const prod = produits(rec);
+  const cli = clients(rows).slice(0, 8);
+  const navs = navires(rows).length;
+  const totalProd = prod.reduce((s, x) => s + x.kg, 0);
+
+  const donutItems = prod.map(p => ({ label: prodLabel(p.key), kg: p.kg, color: prodColor(p.key) }));
+  const legend = prod.map(p => `<span><i style="background:${prodColor(p.key)}"></i>${esc(prodLabel(p.key))} · <b>${t(p.kg)} t</b></span>`).join('');
+
+  return `
+  <div class="grid g4">
+    ${kpi('Réception', t(sum(rec, 'n')) + ' <small>t</small>',
+    `Wagons <b>${t(sum(rec.filter(r => r.t === 1), 'n'))} t</b> (${n(rec.filter(r => r.t === 1).length)}) · Camions <b>${t(sum(rec.filter(r => r.t === 0), 'n'))} t</b> (${n(rec.filter(r => r.t === 0).length)})`)}
+    ${kpi('Livraison', t(sum(liv, 'n')) + ' <small>t</small>',
+      `Wagons <b>${t(sum(liv.filter(r => r.t === 1), 'n'))} t</b> (${n(liv.filter(r => r.t === 1).length)}) · Camions <b>${t(sum(liv.filter(r => r.t === 0), 'n'))} t</b> (${n(liv.filter(r => r.t === 0).length)})`)}
+    ${kpi('Stock en silo', t(st.total) + ' <small>t</small>', `lots « en stock à ce jour » · ${st.silos.filter(s => s.kg > 0).length} silos sur ${SILO_COUNT}`)}
+    ${kpi('Activité', n(rows.length) + ' <small>pesées</small>', `${n(navs)} navires · ${n(new Set(rows.map(r => r.c)).size)} clients`)}
+  </div>
+
+  <div class="grid g21 mt16">
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Réception et livraison par moyen</h3><div class="card-s">Tonnage pesé, camions et wagons séparés</div></div>
+        <div class="right"><button class="btn sm" data-act="tab" data-tab="flux">Détail</button></div></div>
+      ${matrixFlux(rows)}
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Répartition par produit</h3><div class="card-s">Réception</div></div></div>
+      <div class="card-b">
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+          ${chartDonut(donutItems, totalProd)}
+          <div class="legend" style="flex-direction:column;align-items:flex-start;gap:9px;flex:1">${legend || '<span class="muted">Aucune donnée</span>'}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g2 mt16">
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Réception par mois</h3><div class="card-s">Camions et wagons</div></div>
+        <div class="right legend"><span><i style="background:#1B6FD1"></i>Camions</span><span><i style="background:#0E9384"></i>Wagons</span></div></div>
+      <div class="card-b">${chartRec(months)}</div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Livraison par mois</h3><div class="card-s">Camions et wagons</div></div>
+        <div class="right legend"><span><i style="background:#E8622C"></i>Camions</span><span><i style="background:#D99A0B"></i>Wagons</span></div></div>
+      <div class="card-b">${chartLiv(months)}</div>
+    </div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Silos</h3><div class="card-s">Réception − livraison, silos 1 à 16</div></div>
+      <div class="right"><button class="btn sm" data-act="tab" data-tab="silos">Détail</button></div></div>
+    <div class="card-b"><div class="silo-visual-grid compact">${st.silos.map(s => siloCard(s, st.total)).join('')}</div></div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Principaux clients</h3><div class="card-s">Tonnage réception + livraison</div></div>
+      <div class="right"><button class="btn sm" data-act="tab" data-tab="clients">Détail</button></div></div>
+    <div class="card-b hbars-2">${cli.length ? hbars(cli, 'var(--brand)') : '<div class="empty-state">Aucune donnée</div>'}</div>
+  </div>`;
+}
+
+let _scId = 0;
+function siloArt(s) {
+  const cap = siloCap(s.silo);
+  const level = cap ? (s.kg / 1000) / cap : 0;
+  const neg = level < 0;
+  const f = Math.max(0, Math.min(1, level));
+  const over = level > 1.005;
+  const id = 'sc' + (++_scId);
+  const X = 10, Y = 26, W = 60, H = 100;
+  const fillH = H * f;
+  const fillY = Y + H - fillH;
+  const c1 = over ? '#F97066' : '#F5A26F';
+  const c2 = over ? '#B42318' : '#E8622C';
+  return `<svg class="silo-art" viewBox="0 0 80 150" role="img" aria-label="Silo ${esc(s.silo)}">
+    <defs>
+      <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+      </linearGradient>
+      <clipPath id="${id}c"><rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="3"/></clipPath>
+    </defs>
+    <path d="M40 5 L73 23 L7 23 Z" fill="#E4E9EF" stroke="#C9D2DC" stroke-width="1.2" stroke-linejoin="round"/>
+    <rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="3" fill="#F8FAFC" stroke="#C9D2DC" stroke-width="1.2"/>
+    ${f > 0 ? `<g clip-path="url(#${id}c)"><rect x="${X}" y="${fillY.toFixed(1)}" width="${W}" height="${Math.max(0.6, fillH).toFixed(1)}" fill="url(#${id})"/>
+      <rect x="${X}" y="${fillY.toFixed(1)}" width="${W}" height="2" fill="rgba(255,255,255,.45)"/></g>` : ''}
+    <path d="M10 126 L26 142 L54 142 L70 126" fill="#EDF1F5" stroke="#C9D2DC" stroke-width="1.2" stroke-linejoin="round"/>
+    ${over ? '<path d="M40 -1 L47 11 L33 11 Z" fill="#B42318"/>' : ''}
+    ${neg ? '<text x="40" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="#B42318">−</text>' : ''}
+  </svg>`;
+}
+
+function siloCard(s, totalKg) {
+  const cap = siloCap(s.silo);
+  const lvl = cap ? (s.kg / 1000) / cap * 100 : 0;
+  const over = lvl > 100.5, neg = lvl < -0.5;
+  const l = s.cur || {};
+  return `<button class="silo-card${s.kg ? '' : ' empty'}${over ? ' over' : ''}${neg ? ' neg' : ''}" data-act="silo" data-silo="${s.silo}"
+      title="Silo ${s.silo} — réception ${t(s.rec)} t − livraison ${t(s.liv)} t = ${t(s.kg)} t sur ${n(cap)} t">
+    <div class="sc-head"><span class="sc-n">Silo ${s.silo}</span>${over ? '<span class="sc-flag" title="Au-dessus de la capacité"><svg viewBox="0 0 10 10"><path d="M5 1l4 7H1z"/></svg></span>' : ''}${neg ? '<span class="sc-flag"><svg viewBox="0 0 10 10"><path d="M5 9L1 2h8z"/></svg></span>' : ''}</div>
+    ${siloArt(s)}
+    <div class="sc-val">${s.kg ? t(s.kg) : '0'}<small>t</small></div>
+    <div class="sc-lvl${over || neg ? ' bad' : ''}">${s.kg ? nf0.format(lvl) + ' %' : 'vide'}</div>
+    <div class="sc-sub">${s.kg ? esc([l.navire, l.nature].filter(Boolean).join(' · ')) : 'capacité ' + n(cap) + ' t'}</div>
+  </button>`;
+}
+
+function emptyView() {
+  const a = authState();
+  const ok = a.signedIn && !a.expired;
+  return `<div class="card"><div class="card-b" style="padding:48px 24px;text-align:center">
+    <div style="font-size:16px;font-weight:600;margin-bottom:10px">${ok ? 'Dernière étape' : 'Bienvenue'}</div>
+    <p class="muted" style="max-width:460px;margin:0 auto 22px;font-size:13px;line-height:1.65">
+      ${ok ? 'Votre compte est connecté. Appuyez sur <b>Synchroniser</b> pour charger vos chiffres.'
+           : 'Connectez-vous une fois à votre compte Microsoft, puis synchronisez : vos chiffres sont lus directement dans vos classeurs OneDrive.'}
+    </p>
+    <div class="hstack" style="justify-content:center;gap:10px">
+      ${ok ? '' : '<button class="btn primary" data-act="login">Se connecter</button>'}
+      <button class="btn${ok ? ' primary' : ''}" data-act="sync">Synchroniser</button>
+    </div>
+  </div></div>`;
+}
+
+function viewSilos() {
+  const st = siloStock();
+  const occ = st.silos.filter(s => s.kg > 0).length;
+  const capTot = st.silos.reduce((a, s) => a + siloCap(s.silo) * 1000, 0);
+  const over = st.silos.filter(s => s.kg > siloCap(s.silo) * 1000);
+
+  const table = st.silos.map(s => {
+    const cap = siloCap(s.silo);
+    const pctv = cap ? (s.kg / 1000) / cap * 100 : 0;
+    const l = s.cur || {};
+    return `<tr>
+      <td><b>Silo ${s.silo}</b></td>
+      <td class="r muted">${s.rec ? t(s.rec) : '—'}</td>
+      <td class="r muted">${s.liv ? t(s.liv) : '—'}</td>
+      <td class="r"><b>${s.kg ? t(s.kg) : '—'}</b></td>
+      <td class="r muted">${s.livAfter ? '−' + t(s.livAfter) : '—'}</td>
+      <td class="r">${n(cap)}</td>
+      <td class="r">${s.kg ? `<span class="${pctv > 100.5 ? 'over-txt' : ''}">${pctv.toFixed(0)} %</span>` : '—'}</td>
+      <td>${esc(l.client || '—')}</td>
+      <td class="trunc" title="${esc(l.navire || '')}">${esc(l.navire || '—')}</td>
+      <td>${(s.lots || []).length ? `<span class="chip">${s.lots.length} lot${s.lots.length > 1 ? 's' : ''}</span>` : '<span class="muted">—</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  const detail = S.siloOpen ? siloDetail(S.siloOpen) : '';
+
+  return `
+  <div class="grid g4">
+    ${kpi('Stock en silo', t(st.total) + ' <small>t</small>', `somme des lots « en stock à ce jour » · ${occ} silos sur ${SILO_COUNT}`)}
+    ${kpi('Capacité déclarée', n(capTot / 1000) + ' <small>t</small>', `${n(siloCap(1))} t par silo · silos 15 et 16 : ${n(siloCap(15))} t`)}
+    ${kpi('Remplissage', pct(st.total / capTot * 100), `${occ} silos avec du stock · ${st.silos.length} silos`)}
+    ${kpi('Cumul réception 2026', t(st.recTotal) + ' <small>t</small>', `${n(st.recN)} pesées · ${t(st.livTotal)} t livrées`)}
+  </div>
+
+  ${over.length ? `<div class="banner mt16"><div>
+    <b>${over.length} silo${over.length > 1 ? 's' : ''} au-dessus de la capacité.</b> ${over.map(x => `Silo ${x.silo} : ${t(x.kg)} t pour ${n(siloCap(x.silo))} t (${Math.round(x.kg / 1000 / siloCap(x.silo) * 100)} %)`).join(' · ')}.
+    </div></div>` : ''}
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Niveaux des silos</h3><div class="card-s">Silos 1 à ${SILO_COUNT}, dans l'ordre — lot en cours moins les livraisons qui ont suivi</div></div>
+      <div class="right"><button class="btn sm" data-act="tab" data-tab="settings">Capacités</button></div></div>
+    <div class="card-b"><div class="silo-visual-grid big">${st.silos.map(s => siloCard(s, st.total)).join('')}</div></div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">État par silo</h3><div class="card-s">Stock = stock final du lot « en stock à ce jour », moins les livraisons du silo datées après l'arrivée de ce lot</div></div></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Silo</th><th class="r">Réception 2026 (t)</th><th class="r">Livraison 2026 (t)</th><th class="r">Stock (t)</th><th class="r">Livré depuis le lot (t)</th><th class="r">Capacité (t)</th><th class="r">Niveau</th><th>Client</th><th>Navire</th><th>Lots</th></tr></thead>
+      <tbody>${table}</tbody>
+      <tfoot><tr class="total"><td>Total</td>
+        <td class="r">${t(st.recTotal)}</td>
+        <td class="r">${t(st.livTotal)}</td>
+        <td class="r">${t(st.total)}</td>
+        <td class="r muted">${'−' + t(st.silos.reduce((a, x) => a + x.livAfter, 0))}</td>
+        <td class="r">${n(capTot / 1000)}</td>
+        <td class="r">${(st.total / capTot * 100).toFixed(0)} %</td>
+        <td colspan="2"></td></tr></tfoot>
+    </table></div>
+  </div>
+
+  ${detail}
+  `;
+}
+
+function siloDetail(silo) {
+  const lots = lotsOfSilo(silo);
+  if (!lots.length) return '';
+  const encours = lots.filter(l => (l.obs || '').toLowerCase().indexOf('en stock') === 0);
+  const rows = lots.map(l => `<tr>
+    <td>${dmy(l.date)}</td>
+    <td class="trunc" title="${esc(l.navire)}">${esc(l.navire || '—')}</td>
+    <td>${esc(l.client || '—')}</td>
+    <td>${esc(l.nature || '—')}</td>
+    <td>${esc(l.origine || '—')}</td>
+    <td class="r">${l.wn ? n(l.wn) : '—'}</td>
+    <td class="r">${l.wq ? t(l.wq) : '—'}</td>
+    <td class="r">${l.cn ? n(l.cn) : '—'}</td>
+    <td class="r">${l.cq ? t(l.cq) : '—'}</td>
+    <td class="r"><b>${t(l.stock)}</b></td>
+    <td>${/en stock/i.test(l.obs) ? '<span class="chip ok">En stock</span>' : `<span class="chip">${esc(l.obs || '—')}</span>`}</td>
+  </tr>`).join('');
+  return `<div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Silo ${esc(silo)} — détail des lots</h3>
+      <div class="card-s">${encours.length} lot(s) en stock</div></div>
+      <div class="right"><button class="btn sm" data-act="closeSilo">Fermer</button></div></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Date</th><th>Navire</th><th>Client</th><th>Nature</th><th>Origine</th><th class="r">Wag.</th><th class="r">t wagon</th><th class="r">Cam.</th><th class="r">t camion</th><th class="r">Stock final</th><th>Observation</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div>`;
+}
+
+function filterBar() {
+  const f = S.filters;
+  const rows = allRecords();
+  const prods = Array.from(new Set(rows.map(r => r.pr).filter(Boolean))).sort();
+  const clis = Array.from(new Set(rows.map(r => r.c).filter(Boolean))).sort();
+  const silos = Array.from(new Set(rows.map(r => r.s).filter(Boolean))).sort((a, b) => parseInt(a) - parseInt(b));
+  return `<div class="filters">
+    <label class="fld">Du<input class="inp" type="date" data-f="from" value="${f.from}"></label>
+    <label class="fld">Au<input class="inp" type="date" data-f="to" value="${f.to}"></label>
+    <div class="presets" data-act="preset">
+      <button data-p="all" class="${!f.from && !f.to ? 'on' : ''}">Tout</button>
+      <button data-p="month" class="${isPreset('month') ? 'on' : ''}">Ce mois</button>
+      <button data-p="last" class="${isPreset('last') ? 'on' : ''}">Mois dernier</button>
+      <button data-p="year" class="${isPreset('year') ? 'on' : ''}">2026</button>
+    </div>
+    <label class="fld">Sens<select class="sel" data-f="dir">
+      <option value="all"${f.dir === 'all' ? ' selected' : ''}>Tout</option>
+      <option value="rec"${f.dir === 'rec' ? ' selected' : ''}>Réception</option>
+      <option value="liv"${f.dir === 'liv' ? ' selected' : ''}>Livraison</option>
+    </select></label>
+    <label class="fld">Moyen<select class="sel" data-f="mode">
+      <option value="all"${f.mode === 'all' ? ' selected' : ''}>Tout</option>
+      <option value="camion"${f.mode === 'camion' ? ' selected' : ''}>Camions</option>
+      <option value="wagon"${f.mode === 'wagon' ? ' selected' : ''}>Wagons</option>
+    </select></label>
+    <label class="fld">Produit<select class="sel" data-f="prod">${optList(prods, f.prod, 'Tous')}</select></label>
+    <label class="fld">Client<select class="sel" data-f="client">${optList(clis, f.client, 'Tous')}</select></label>
+    <label class="fld">Silo<select class="sel" data-f="silo">${optList(silos, f.silo, 'Tous')}</select></label>
+    <label class="fld" style="flex:1;min-width:170px">Recherche<input class="inp" type="search" data-f="q" value="${esc(f.q)}" placeholder="matricule, navire, client…"></label>
+    <button class="btn sm" data-act="resetFilters">Réinitialiser</button>
+  </div>`;
+}
+function isPreset(p) {
+  const f = S.filters;
+  if (p === 'all') return !f.from && !f.to;
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+  const iso = (yy, mm, dd) => `${yy}-${String(mm + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  if (p === 'month') return f.from === iso(y, m, 1) && f.to === iso(y, m + 1, 0);
+  if (p === 'last') { const lm = m === 0 ? 11 : m - 1, ly = m === 0 ? y - 1 : y; return f.from === iso(ly, lm, 1) && f.to === iso(ly, lm + 1, 0); }
+  if (p === 'year') return f.from === '2026-01-01' && f.to === '2026-12-31';
+  return false;
+}
+
+function viewFlux() {
+  const rows = view();
+  const months = byMonth(rows);
+  const recap = recapByMonth(rows);
+  const rec = rows.filter(r => r.d === 0), liv = rows.filter(r => r.d === 1);
+  const rw = rec.filter(r => r.t === 1), rc = rec.filter(r => r.t === 0);
+  const lw = liv.filter(r => r.t === 1), lc = liv.filter(r => r.t === 0);
+
+  const tot = recap.reduce((o, m) => {
+    o.lcN += m.lcN; o.lcKg += m.lcKg; o.lwN += m.lwN; o.lwKg += m.lwKg;
+    o.rcN += m.rcN; o.rcKg += m.rcKg; o.rwN += m.rwN; o.rwKg += m.rwKg; return o;
+  }, { lcN: 0, lcKg: 0, lwN: 0, lwKg: 0, rcN: 0, rcKg: 0, rwN: 0, rwKg: 0 });
+
+  const body = recap.map(m => {
+    const lT = m.lcKg + m.lwKg, rT = m.rcKg + m.rwKg;
+    if (!m.lcN && !m.lwN && !m.rcN && !m.rwN) return '';
+    return `<tr>
+      <td>${MONTHS[m.m]}</td>
+      <td class="r">${m.lcN || '—'}</td><td class="r">${m.lcKg ? t(m.lcKg) : '—'}</td>
+      <td class="r">${m.lwN || '—'}</td><td class="r">${m.lwKg ? t(m.lwKg) : '—'}</td>
+      <td class="r"><b>${lT ? t(lT) : '—'}</b></td>
+      <td class="r">${m.rcN || '—'}</td><td class="r">${m.rcKg ? t(m.rcKg) : '—'}</td>
+      <td class="r">${m.rwN || '—'}</td><td class="r">${m.rwKg ? t(m.rwKg) : '—'}</td>
+      <td class="r"><b>${rT ? t(rT) : '—'}</b></td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <div class="card">
+    ${filterBar()}
+    <div class="card-b" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px">
+      <div><div class="kpi-k"><span class="dot" style="background:#0E9384"></span>Réception wagons</div><div class="kpi-v" style="font-size:22px">${t(sum(rw, 'n'))} <small>t</small></div><div class="kpi-s">${n(rw.length)} wagons · ${rec.length ? (sum(rw, 'n') / sum(rec, 'n') * 100).toFixed(1) : 0} % de la réception</div></div>
+      <div><div class="kpi-k"><span class="dot" style="background:#1B6FD1"></span>Réception camions</div><div class="kpi-v" style="font-size:22px">${t(sum(rc, 'n'))} <small>t</small></div><div class="kpi-s">${n(rc.length)} camions · ${rec.length ? (sum(rc, 'n') / sum(rec, 'n') * 100).toFixed(1) : 0} % de la réception</div></div>
+      <div><div class="kpi-k"><span class="dot" style="background:#D99A0B"></span>Livraison wagons</div><div class="kpi-v" style="font-size:22px">${t(sum(lw, 'n'))} <small>t</small></div><div class="kpi-s">${n(lw.length)} wagons · ${liv.length ? (sum(lw, 'n') / sum(liv, 'n') * 100).toFixed(1) : 0} % de la livraison</div></div>
+      <div><div class="kpi-k"><span class="dot" style="background:#E8622C"></span>Livraison camions</div><div class="kpi-v" style="font-size:22px">${t(sum(lc, 'n'))} <small>t</small></div><div class="kpi-s">${n(lc.length)} camions · ${liv.length ? (sum(lc, 'n') / sum(liv, 'n') * 100).toFixed(1) : 0} % de la livraison</div></div>
+    </div>
+  </div>
+
+  <div class="grid g2 mt16">
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Réception par mois</h3><div class="card-s">Camions et wagons</div></div>
+        <div class="right legend"><span><i style="background:#1B6FD1"></i>Camions</span><span><i style="background:#0E9384"></i>Wagons</span></div></div>
+      <div class="card-b">${chartRec(months)}</div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Livraison par mois</h3><div class="card-s">Camions et wagons</div></div>
+        <div class="right legend"><span><i style="background:#E8622C"></i>Camions</span><span><i style="background:#D99A0B"></i>Wagons</span></div></div>
+      <div class="card-b">${chartLiv(months)}</div>
+    </div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Récapitulatif mensuel</h3><div class="card-s">Camions et wagons, par sens — même logique que l'onglet « par mois »</div></div></div>
+    <div class="tbl-wrap"><table>
+      <thead>
+        <tr><th rowspan="2">Mois</th><th colspan="5" style="text-align:center;border-left:1px solid var(--line)">Livraison</th><th colspan="5" style="text-align:center;border-left:1px solid var(--line)">Réception</th></tr>
+        <tr><th class="r" style="border-left:1px solid var(--line)">Camions</th><th class="r">t</th><th class="r">Wagons</th><th class="r">t</th><th class="r">Total t</th>
+            <th class="r" style="border-left:1px solid var(--line)">Camions</th><th class="r">t</th><th class="r">Wagons</th><th class="r">t</th><th class="r">Total t</th></tr>
+      </thead>
+      <tbody>${body || '<tr><td colspan="11" class="empty-state">Aucune donnée sur cette période</td></tr>'}</tbody>
+      <tfoot><tr class="total">
+        <td>Total</td>
+        <td class="r">${n(tot.lcN)}</td><td class="r">${t(tot.lcKg)}</td><td class="r">${n(tot.lwN)}</td><td class="r">${t(tot.lwKg)}</td><td class="r">${t(tot.lcKg + tot.lwKg)}</td>
+        <td class="r">${n(tot.rcN)}</td><td class="r">${t(tot.rcKg)}</td><td class="r">${n(tot.rwN)}</td><td class="r">${t(tot.rwKg)}</td><td class="r">${t(tot.rcKg + tot.rwKg)}</td>
+      </tr></tfoot>
+    </table></div>
+  </div>`;
+}
+
+/* ---------- PESÉES ---------- */
+const COLS = [
+  { k: 'dt', l: 'Date entrée', get: r => r.dt, cls: '' },
+  { k: 'm', l: 'Matricule', get: r => r.m, cls: 'mono' },
+  { k: 'd', l: 'Sens', get: r => r.d, cls: '' },
+  { k: 'c', l: 'Client', get: r => r.c, cls: '' },
+  { k: 'pr', l: 'Produit', get: r => r.pr, cls: '' },
+  { k: 's', l: 'Silo', get: r => r.s, cls: '' },
+  { k: 'nv', l: 'Navire · local', get: r => r.nv, cls: 'trunc' },
+  { k: 'n', l: 'Net (t)', get: r => r.n, cls: 'r' }
+];
+
+function sortRows(rows) {
+  const { key, dir } = S.sort;
+  const col = COLS.find(c => c.k === key);
+  const out = rows.slice();
+  out.sort((a, b) => {
+    let va, vb;
+    if (col) { va = col.get(a); vb = col.get(b); }
+    else { va = a[key]; vb = b[key]; }
+    if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+    va = String(va == null ? '' : va); vb = String(vb == null ? '' : vb);
+    return va.localeCompare(vb, 'fr') * dir;
+  });
+  return out;
+}
+
+function viewPesee() {
+  const rows = sortRows(view());
+  const pages = Math.max(1, Math.ceil(rows.length / S.pageSize));
+  if (S.page > pages) S.page = pages;
+  const start = (S.page - 1) * S.pageSize;
+  const pageRows = rows.slice(start, start + S.pageSize);
+
+  const head = COLS.map(c => `<th class="${c.cls === 'r' ? 'r ' : ''}${c.cls === 'hide-sm' ? 'hide-sm ' : ''}sortable" data-act="sort" data-k="${c.k}">${c.l}${S.sort.key === c.k ? (S.sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  const body = pageRows.map(r => `<tr data-id="${r.id}">
+    <td class="mono">${dm(r.dt)} ${r.dt.slice(11, 16)}</td>
+    <td class="mono">${esc(r.m)}</td>
+    <td><div style="display:flex;gap:4px">${chipDir(r.d)}${chipMode(r.t)}</div></td>
+    <td>${esc(r.c)}</td>
+    <td>${esc(r.pr)}</td>
+    <td class="mono">${esc(r.s)}</td>
+    <td class="trunc" title="${esc(r.nv)} · ${esc(r.lo)}">${esc(r.nv)} <span class="muted">· ${esc(r.lo)}</span></td>
+    <td class="r"><b>${t(r.n)}</b></td>
+    <td class="no-print" style="text-align:right;width:34px"><button class="btn sm ghost" data-act="edit" data-key="${esc(r.k)}" title="Modifier">✎</button></td>
+  </tr>`).join('');
+
+  const local = Object.keys(S.edits).length + S.added.length + Object.keys(S.del).length;
+
+  return `
+  <div class="card">
+    ${filterBar()}
+    <div class="card-h" style="border-top:0">
+      <div><h3 class="card-t">Pesées</h3><div class="card-s">${n(rows.length)} ligne(s)${local ? ' · ' + n(local) + ' modification(s) locale(s)' : ''}</div></div>
+      <div class="right no-print">
+        <button class="btn sm" data-act="add">+ Ajouter</button>
+        <button class="btn sm" data-act="importCsv">Importer CSV</button>
+        <button class="btn sm" data-act="exportCsv">Exporter CSV</button>
+        <button class="btn sm" data-act="print">Imprimer</button>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr>${head}<th class="no-print"></th></tr></thead>
+      <tbody>${body || '<tr><td colspan="10" class="empty-state">Aucune pesée ne correspond aux filtres</td></tr>'}</tbody>
+    </table></div>
+    <div class="tbl-foot">
+      <span>Lignes ${n(start + 1)}–${n(Math.min(start + S.pageSize, rows.length))} sur ${n(rows.length)}</span>
+      <span class="pager no-print">
+        <button class="btn sm" data-act="page" data-p="1" ${S.page === 1 ? 'disabled' : ''}>«</button>
+        <button class="btn sm" data-act="page" data-p="${S.page - 1}" ${S.page === 1 ? 'disabled' : ''}>‹</button>
+        <span style="padding:0 6px">${S.page} / ${pages}</span>
+        <button class="btn sm" data-act="page" data-p="${S.page + 1}" ${S.page === pages ? 'disabled' : ''}>›</button>
+        <button class="btn sm" data-act="page" data-p="${pages}" ${S.page === pages ? 'disabled' : ''}>»</button>
+      </span>
+    </div>
+  </div>`;
+}
+
+/* ---------- NAVIRES ---------- */
+function viewNavires() {
+  const rows = view();
+  const g = groupBy(rows, r => r.nv || '—');
+  const list = Array.from(g.values()).map(x => {
+    const rec = x.rows.filter(r => r.d === 0), liv = x.rows.filter(r => r.d === 1);
+    const dates = x.rows.map(r => r.dt).sort();
+    return {
+      key: x.key, kg: x.kg, n: x.n,
+      recKg: sum(rec, 'n'), livKg: sum(liv, 'n'),
+      wN: x.rows.filter(r => r.t === 1).length, cN: x.rows.filter(r => r.t === 0).length,
+      prod: Array.from(new Set(x.rows.map(r => r.pr))).filter(Boolean).join(', '),
+      silos: Array.from(new Set(x.rows.map(r => r.s))).filter(Boolean).sort((a, b) => parseInt(a) - parseInt(b)).join(', '),
+      cli: Array.from(new Set(x.rows.map(r => r.c))).filter(Boolean).join(', '),
+      first: dates[0], last: dates[dates.length - 1]
+    };
+  }).sort((a, b) => b.kg - a.kg);
+
+  const body = list.map(x => `<tr>
+    <td><b>${esc(x.key)}</b></td>
+    <td class="r">${x.recKg ? t(x.recKg) : '—'}</td>
+    <td class="r">${x.livKg ? t(x.livKg) : '—'}</td>
+    <td class="r">${n(x.wN)}</td>
+    <td class="r">${n(x.cN)}</td>
+    <td>${esc(x.prod)}</td>
+    <td>${esc(x.silos)}</td>
+    <td class="trunc" title="${esc(x.cli)}">${esc(x.cli)}</td>
+    <td class="mono">${dm(x.first)} → ${dm(x.last)}</td>
+    <td class="no-print" style="text-align:right"><button class="btn sm ghost" data-act="ship" data-ship="${esc(x.key)}">Voir</button></td>
+  </tr>`).join('');
+
+  return `
+  <div class="card">
+    ${filterBar()}
+    <div class="card-h" style="border-top:0">
+      <div><h3 class="card-t">Navires</h3><div class="card-s">${n(list.length)} navire(s) sur la sélection</div></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Navire</th><th class="r">Réception (t)</th><th class="r">Livraison (t)</th><th class="r">Wagons</th><th class="r">Camions</th><th>Produit</th><th>Silos</th><th>Clients</th><th>Période</th><th class="no-print"></th></tr></thead>
+      <tbody>${body || '<tr><td colspan="10" class="empty-state">Aucun navire</td></tr>'}</tbody>
+    </table></div>
+  </div>`;
+}
+
+/* ---------- CLIENTS & PRODUITS ---------- */
+function pivotTable(rows, keyFn, label) { return pivotCore(rows, keyFn, label, S.pivot.dir, S.pivot.mode); }
+function pivotCore(rows, keyFn, label, dir, mode) {
+  const sel = rows.filter(r =>
+    (dir === 'all' || r.d === (dir === 'liv' ? 1 : 0)) &&
+    (mode === 'all' || r.t === (mode === 'camion' ? 0 : 1)));
+  const months = new Array(12).fill(0).map(() => ({}));
+  const totals = new Map();
+  for (const r of sel) {
+    const k = keyFn(r);
+    const mi = parseInt(r.dt.slice(5, 7), 10) - 1;
+    if (mi < 0 || mi > 11) continue;
+    months[mi][k] = (months[mi][k] || 0) + (r.n || 0);
+    totals.set(k, (totals.get(k) || 0) + (r.n || 0));
+  }
+  const keys = Array.from(totals.keys()).sort((a, b) => totals.get(b) - totals.get(a));
+  const colTot = months.map(m => Object.values(m).reduce((s, v) => s + v, 0));
+  const grand = colTot.reduce((s, v) => s + v, 0);
+  const activeMonths = months.map((m, i) => i).filter(i => colTot[i] > 0);
+
+  const head = `<tr><th>${label}</th>${activeMonths.map(i => `<th class="r">${MONTHS_S[i]}</th>`).join('')}<th class="r">Total</th></tr>`;
+  const body = keys.map(k => {
+    const cells = activeMonths.map(i => {
+      const v = months[i][k] || 0;
+      return `<td class="r">${v ? t1(v) : '<span class="muted">—</span>'}</td>`;
+    }).join('');
+    return `<tr><td>${esc(k)}</td>${cells}<td class="r"><b>${t1(totals.get(k))}</b></td></tr>`;
+  }).join('');
+  const foot = `<tr class="total"><td>Total</td>${activeMonths.map(i => `<td class="r">${t1(colTot[i])}</td>`).join('')}<td class="r">${t1(grand)}</td></tr>`;
+
+  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body || `<tr><td colspan="${activeMonths.length + 2}" class="empty-state">Aucune donnée</td></tr>`}</tbody><tfoot>${foot}</tfoot></table></div>`;
+}
+
+function viewClients() {
+  const rows = view();
+  const p = S.pivot;
+  const seg = (v, cur, label) => `<button data-act="pivot" data-k="${p === undefined ? '' : ''}" data-v="${v}" class="${cur === v ? 'on' : ''}">${label}</button>`;
+  return `
+  <div class="card">
+    ${filterBar()}
+    <div class="card-h" style="border-top:0">
+      <div><h3 class="card-t">Clients</h3><div class="card-s">Tonnage par mois (t)</div></div>
+      <div class="right no-print">
+        <div class="presets" data-act="pivotDir">
+          <button data-v="all" class="${p.dir === 'all' ? 'on' : ''}">Tout</button>
+          <button data-v="rec" class="${p.dir === 'rec' ? 'on' : ''}">Réception</button>
+          <button data-v="liv" class="${p.dir === 'liv' ? 'on' : ''}">Livraison</button>
+        </div>
+        <div class="presets" data-act="pivotMode">
+          <button data-v="all" class="${p.mode === 'all' ? 'on' : ''}">Camions + wagons</button>
+          <button data-v="camion" class="${p.mode === 'camion' ? 'on' : ''}">Camions</button>
+          <button data-v="wagon" class="${p.mode === 'wagon' ? 'on' : ''}">Wagons</button>
+        </div>
+        <button class="btn sm" data-act="exportPivot">CSV</button>
+      </div>
+    </div>
+    ${pivotTable(rows, r => r.c || '—', 'Client')}
+  </div>
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Produits</h3><div class="card-s">Tonnage par mois (t)</div></div></div>
+    ${pivotTable(rows, r => r.pr || '—', 'Produit')}
+  </div>
+  ${transportCard()}`;
+}
+
+
+
+/* ---------- TRANSPORTEURS ---------- */
+function trRows() {
+  const tr = S.tr || {};
+  const from = tr.from || '', to = tr.to || '';
+  const q = String(tr.q || '').trim().toLowerCase();
+  return view().filter(r => {
+    const d = String(r.dt || '').slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (tr.dir === 'rec' && r.d !== 0) return false;
+    if (tr.dir === 'liv' && r.d !== 1) return false;
+    if (tr.mode === 'camion' && r.t !== 0) return false;
+    if (tr.mode === 'wagon' && r.t !== 1) return false;
+    if (q && String(r.tr || '').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+function transportCard() {
+  const tr = S.tr || {};
+  const rows = trRows();
+  return `<div class="card mt16">
+    <div class="card-h">
+      <div><h3 class="card-t">Transporteurs</h3><div class="card-s">Tonnage par mois (t)</div></div>
+      <div class="right no-print">
+        <div class="presets" data-act="trDir">
+          <button data-v="all" class="${tr.dir === 'all' ? 'on' : ''}">Tout</button>
+          <button data-v="rec" class="${tr.dir === 'rec' ? 'on' : ''}">Réception</button>
+          <button data-v="liv" class="${tr.dir === 'liv' ? 'on' : ''}">Livraison</button>
+        </div>
+        <div class="presets" data-act="trMode">
+          <button data-v="all" class="${tr.mode === 'all' ? 'on' : ''}">Camions + wagons</button>
+          <button data-v="camion" class="${tr.mode === 'camion' ? 'on' : ''}">Camions</button>
+          <button data-v="wagon" class="${tr.mode === 'wagon' ? 'on' : ''}">Wagons</button>
+        </div>
+        <button class="btn sm" data-act="exportTr">CSV</button>
+      </div>
+    </div>
+    <div class="filters" style="border-top:0;padding-top:0">
+      <label class="fld">Du<input class="inp" type="date" data-t="from" value="${esc(tr.from || '')}"></label>
+      <label class="fld">Au<input class="inp" type="date" data-t="to" value="${esc(tr.to || '')}"></label>
+      <label class="fld" style="flex:1;min-width:190px">Recherche<input class="inp" type="search" data-t="q" value="${esc(tr.q || '')}" placeholder="nom du transporteur…"></label>
+      <button class="btn sm" data-act="trReset">Réinitialiser</button>
+    </div>
+    ${pivotCore(rows, r => r.tr || '—', 'Transporteur', 'all', 'all')}
+  </div>`;
+}
+
+function dataCardHTML() {
+  return `    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Données</h3><div class="card-s">Incluses dans l’application</div></div>
+        <span class="chip ok">À jour</span>
+      </div>
+      <div class="card-b">
+        <div class="note">Chiffres du <b>${dmy(APP.meta.generated)}</b> : ${n(BASE.length)} pesées et ${n(LOTS.length)} lots, lus dans vos deux classeurs.</div>
+        <div class="hstack" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn primary" data-act="sync" ${s.syncBusy ? 'disabled' : ''}>${s.syncBusy ? 'Synchronisation…' : 'Synchroniser OneDrive'}</button>
+          <span class="muted" style="font-size:12.5px">${s.lastSync ? 'Dernière synchro : ' + esc(s.lastSync) : 'Jamais synchronisé'}</span>
+        </div>
+        ${s.lastSyncNote ? `<div class="note" style="margin-top:10px">${esc(s.lastSyncNote)}</div>` : ''}
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">Liens des classeurs</summary>
+          <div style="margin-top:10px">
+            <label class="fld" style="margin-bottom:10px">Camions / wagons
+              <input class="inp" data-s="linkLiv" value="${esc(s.linkLiv || '')}" placeholder="https://1drv.ms/x/..."></label>
+            <label class="fld" style="margin-bottom:8px">État des silos
+              <input class="inp" data-s="linkEtat" value="${esc(s.linkEtat || '')}" placeholder="https://1drv.ms/x/..."></label>
+            <div class="note">Ces deux liens restent sur cet appareil, ils ne sont jamais publiés. Si l’un change, collez le nouveau ici puis synchronisez.</div>
+            <div class="note" style="margin-top:6px">Sur téléphone, la synchronisation se lance uniquement avec le bouton : l’application lit vos classeurs sans rien afficher. Si OneDrive ne répond pas, les chiffres déjà présents restent en place.</div>
+          </div>
+        </details>
+      </div>
+    </div>
+`;
+}
+
+function syncCardHTML() {
+  const s = S.settings;
+  return `    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Synchronisation OneDrive</h3><div class="card-s">Vos deux classeurs, lus dans votre OneDrive</div></div>
+        <span class="chip ${authState().signedIn && !authState().expired ? 'ok' : (authState().expired ? 'warn' : '')}">${authState().signedIn && !authState().expired ? 'Compte connecté' : (authState().expired ? 'Session terminée' : 'Non connecté')}</span>
+      </div>
+      <div class="card-b">
+        <div style="font-size:13px;line-height:1.9;color:var(--ink)">
+          <div><b>1.</b> Appuyez sur <b>Se connecter</b>, puis entrez le code reçu par e-mail.</div>
+          <div><b>2.</b> Appuyez sur <b>Synchroniser</b>. Les chiffres se chargent tout seuls.</div>
+        </div>
+        <div class="hstack" style="gap:8px;flex-wrap:wrap;margin-top:14px">
+          <button class="btn primary" data-act="login">${authState().signedIn && !authState().expired ? 'Changer de compte' : 'Se connecter'}</button>
+          <button class="btn" data-act="sync" ${s.syncBusy ? 'disabled' : ''}>${s.syncBusy ? 'Synchronisation…' : 'Synchroniser'}</button>
+          <span class="muted" style="font-size:12.5px">${s.lastSync ? 'Dernière synchro : ' + esc(s.lastSync) : 'Jamais synchronisé'}</span>
+        </div>
+        ${s.lastSyncNote ? `<div class="note" style="margin-top:10px">${esc(s.lastSyncNote)}</div>` : ''}
+        <div class="note" style="margin-top:10px">Lecture seule : rien n’est écrit dans vos classeurs.</div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">Réglages avancés</summary>
+          <div style="margin-top:10px">
+            <label class="fld" style="margin-bottom:10px">Dossier OneDrive des classeurs
+              <input class="inp" data-s="drivePath" value="${esc(s.drivePath || '')}" placeholder="ANAS/CLIENT/SILO"></label>
+            <label class="fld" style="margin-bottom:6px">Lien du classeur camions / wagons — facultatif
+              <input class="inp" data-s="syncUrl" value="${esc(s.syncUrl)}" placeholder="collez ici l’adresse du fichier"></label>
+            <label class="fld" style="margin-bottom:0">Lien de l’état des silos — facultatif
+              <input class="inp" data-s="siloUrl" value="${esc(s.siloUrl)}" placeholder="collez ici l’adresse du fichier"></label>
+          </div>
+        </details>
+      </div>
+    </div>
+
+`;
+}
+
+function updateCardHTML() {
+  const s = S.settings;
+  return `    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Mise à jour en ligne</h3><div class="card-s">L'application se met à jour seule, sans réinstaller</div></div></div>
+      <div class="card-b">
+        <div class="kv" style="margin-bottom:14px">
+          <dt>Version installée</dt><dd>${esc(APP_VERSION)}</dd>
+          <dt>Source</dt><dd>${esc(updSource())}</dd>
+          <dt>Dernière vérification</dt><dd>${updWhen(s.lastUpdateCheck)}</dd>
+        </div>
+        <div class="hstack" style="flex-wrap:wrap">
+          <button class="btn" data-act="checkUpdate">Vérifier maintenant</button>
+          ${s.lastUpdateNote ? `<span class="muted" style="font-size:11.5px">${esc(s.lastUpdateNote)}</span>` : ''}
+        </div>
+        <div class="note" style="margin-top:10px">La mise à jour se fait en installant la nouvelle application : elle conserve vos chiffres, votre code et vos réglages. Rien ne se remplace tout seul, la version installée reste celle qui s’ouvre.</div>
+      </div>
+    </div>
+
+`;
+}
+
+/* ---------- RÉGLAGES ---------- */
+function viewSettings() {
+  const s = S.settings;
+  const EMB = (typeof EMBEDDED !== 'undefined' && EMBEDDED);
+  const rows = allRecords();
+  const st = siloStock();
+  const local = Object.keys(S.edits).length + S.added.length + Object.keys(S.del).length;
+  return `
+  <div class="grid g2">
+    ${EMB ? dataCardHTML() : syncCardHTML()}
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Capacité des silos</h3><div class="card-s">Tonnes par silo, utilisées pour le niveau</div></div></div>
+      <div class="card-b">
+        <label class="fld" style="max-width:220px">Capacité par défaut (t)
+          <input class="inp" type="number" min="1" step="100" data-s="capacity" value="${s.capacity}"></label>
+        <div class="cap-grid" style="margin-top:14px">
+          ${Array.from({ length: SILO_COUNT }, (_, i) => i + 1).map(k => `<label class="fld"><span>Silo ${k}</span>
+            <input class="inp" type="number" min="0" step="100" data-cap="${k}" value="${s.caps && s.caps[k] ? s.caps[k] : ''}" placeholder="${s.capacity}"></label>`).join('')}
+        </div>
+        <div class="note" style="margin-top:10px">Laissez vide pour utiliser la capacité par défaut. Remplissez seulement les silos différents.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Sécurité</h3><div class="card-s">Mot de passe demandé à l'ouverture</div></div></div>
+      <div class="card-b">
+        <div class="hstack" style="margin-bottom:12px">
+          <span class="chip ${s.pw ? 'ok' : ''}">${s.pw ? 'Mot de passe actif' : 'Aucun mot de passe'}</span>
+        </div>
+        <div class="hstack">
+          <button class="btn" data-act="setPw">${s.pw ? 'Changer' : 'Définir'} le mot de passe</button>
+          ${s.pw ? '<button class="btn danger" data-act="clearPw">Retirer</button>' : ''}
+        </div>
+      </div>
+    </div>
+
+    ${(EMB && !String(S.settings.publicLink || '').trim()) ? '' : updateCardHTML()}
+    <div class="card">
+      <div class="card-h"><div><h3 class="card-t">Données</h3><div class="card-s">Sauvegarde et restauration</div></div></div>
+      <div class="card-b">
+        <div class="kv" style="margin-bottom:14px">
+          <dt>Pesées chargées</dt><dd>${n(rows.length)}</dd>
+          <dt>Lots silos</dt><dd>${n(LOTS.length)}</dd>
+          <dt>Modifications locales</dt><dd>${n(local)}</dd>
+          <dt>Source</dt><dd style="font-weight:500;font-size:12px">${esc(APP.meta.sourceFile)}</dd>
+        </div>
+        <div class="hstack">
+          <button class="btn" data-act="backup">Sauvegarder (JSON)</button>
+          <button class="btn" data-act="restore">Restaurer</button>
+          <button class="btn danger" data-act="resetLocal">Annuler les modifications</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mt16">
+    <div class="card-h"><div><h3 class="card-t">Méthode</h3><div class="card-s">Comment les chiffres sont calculés</div></div></div>
+    <div class="card-b note">
+      <p style="margin:0 0 8px"><b>Pesées</b> — reprises des onglets « extreaction camions » et « extraction wagons » : une ligne par pesée, net = poids de départ − entrée de poids. Le sens vient du bon : <i>BON DE RECEPTION</i> = entrée, <i>BON DE LIVRAISON</i> = sortie. Le mois est celui de la date d'entrée.</p>
+      <p style="margin:0 0 8px"><b>Stock par silo</b> — on prend le lot marqué « En stock à ce jour » dans « ETAT LES SILO » (son stock final), puis on retire les livraisons du même silo datées après l'arrivée de ce lot : l'état des silos ne les connaît pas encore, les pesées oui. Un silo sans lot en stock est vide. La réception et la livraison ne servent pas à calculer le stock : un silo est vidé puis rempli plusieurs fois dans l'année, donc réception − livraison ne dit pas ce qui reste.</p>
+      <p style="margin:0 0 8px"><b>Réception et livraison par silo</b> — cumuls 2026 des pesées du classeur, affichés comme activité et jamais comme stock.</p>
+      <p style="margin:0 0 8px"><b>Clients</b> — les variantes d'écriture sont regroupées (CASA GARINS/CG → CASA GRAINS, ALIMAROC → ALI MAROC, MOULINS MAGHRIB → MOULINS MAGHREB, etc.).</p>
+      <p style="margin:0 0 8px"><b>Produits</b> — OR et ORGE sont regroupés.</p>
+      <p style="margin:0 0 8px"><b>Mise à jour</b> — l'application compare sa version à celle du manifeste au démarrage ; une version plus récente est téléchargée, vérifiée par empreinte SHA-256 et conservée sur l'appareil.</p>
+      <p style="margin:0"><b>Niveau des silos</b> — stock du silo divisé par sa capacité. La capacité par défaut est de 1 500 t par silo ; un silo peut avoir sa propre valeur.</p>
+    </div>
+  </div>`;
+}
+
+/* ================= SHELL / ROUTAGE ================= */
+const TABS = [
+  { id: 'overview', l: "Vue d'ensemble", t: "Vue d'ensemble", s: "Activité, stock et flux en un coup d'œil" },
+  { id: 'silos', l: 'Silos', t: 'Stock des silos', s: 'Niveau et détail des lots par silo' },
+  { id: 'flux', l: 'Flux', t: 'Réception & livraison', s: 'Tonnages, moyens de transport et récapitulatif mensuel' },
+  { id: 'pesee', l: 'Pesées', t: 'Pesées', s: 'Toutes les lignes, modifiables' },
+  { id: 'navires', l: 'Navires', t: 'Navires', s: 'Tonnage par navire' },
+  { id: 'clients', l: 'Clients & produits', t: 'Clients & produits', s: 'Répartition mensuelle' },
+  { id: 'settings', l: 'Réglages', t: 'Réglages', s: 'Capacité, code d’ouverture, sauvegarde' }
+];
+const ICONS = {
+  overview: '<path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z"/>',
+  silos: '<path d="M4 21V9l4-4 4 4v12M4 21h16M12 21V13l4-3 4 3v8"/>',
+  flux: '<path d="M3 7h13l-3-3M21 17H8l3 3"/>',
+  pesee: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  navires: '<path d="M3 15l9 5 9-5M5 15V8l7-4 7 4v7"/>',
+  clients: '<path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.8M16 3.2a4 4 0 0 1 0 7.6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'
+};
+
+function shell() {
+  document.body.innerHTML = `
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 20V9l4-4 4 4v11"/><path d="M13 20V13l3-2.5 3 2.5v7"/><path d="M3 20h18"/>
+          </svg>
+        </div>
+        <div><div class="brand-name">FINALOG</div><div class="brand-sub">Silos &amp; flux</div></div>
+      </div>
+      <nav class="nav" id="nav">${[['Pilotage', ['overview', 'silos', 'flux']], ['Données', ['pesee', 'navires', 'clients']], ['', ['settings']]]
+      .map(([label, ids]) => (label ? `<div class="nav-label">${label}</div>` : '<div style="height:10px"></div>') +
+        ids.map(id => { const t = TABS.find(x => x.id === id); return `<button class="nav-item" data-act="tab" data-tab="${t.id}">
+        <svg viewBox="0 0 24 24">${ICONS[t.id]}</svg><span>${t.l}</span></button>`; }).join('')).join('')}</nav>
+      <div class="side-foot">
+        ${BASE.length || LOTS.length
+          ? '<b>Données au ' + dmy(APP.meta.generated) + '</b><br>' + n(BASE.length) + ' pesées · ' + n(LOTS.length) + ' lots'
+          : '<b>Aucune donnée</b><br>connectez-vous pour synchroniser'}
+      </div>
+    </aside>
+    <div class="main">
+      <div class="topbar">
+        <div><h1 class="page-title" id="pt"></h1><div class="page-sub" id="ps"></div></div>
+        <div class="top-right">
+          <span class="chip" id="syncChip" title="${esc(S.settings.lastSyncNote || '')}">${S.settings.lastSync ? 'Synchro ' + esc(S.settings.lastSync) : ((typeof EMBEDDED !== 'undefined' && EMBEDDED) ? 'Données au ' + dmy(APP.meta.generated) : 'Données locales')}</span>
+          ${(typeof EMBEDDED !== 'undefined' && EMBEDDED)
+            ? ((String(S.settings.linkLiv || '').trim() || String(S.settings.publicLink || '').trim()) ? '<button class="btn sm" data-act="sync">Synchroniser OneDrive</button>' : '')
+            : '<button class="btn sm" data-act="sync">Synchroniser</button>'}
+          <button class="btn sm" data-act="print">Imprimer</button>
+        </div>
+      </div>
+      <div id="authslot"></div>
+      <div class="wrap" id="view"></div>
+    </div>
+  </div>
+  <input type="file" id="fileIn" accept=".csv,.xlsx,.json" style="display:none">`;
+  document.getElementById('fileIn').addEventListener('change', onFilePicked);
+}
+
+function render() {
+  const tab = TABS.find(t => t.id === S.tab) || TABS[0];
+  document.getElementById('pt').textContent = tab.t;
+  document.getElementById('ps').textContent = tab.s;
+  document.querySelectorAll('#nav .nav-item').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  const v = document.getElementById('view');
+  const map = { overview: viewOverview, silos: viewSilos, flux: viewFlux, pesee: viewPesee, navires: viewNavires, clients: viewClients, settings: viewSettings };
+  const noData = (BASE.length === 0 && LOTS.length === 0 && !Object.keys(S.edits).length && !S.added.length);
+  v.innerHTML = (noData && S.tab !== 'settings') ? emptyView() : map[S.tab]();
+  const as = document.getElementById('authslot');
+  if (as) as.innerHTML = (typeof authBar === 'function') ? authBar() : '';
+  const sc = document.getElementById('syncChip');
+  if (sc) { sc.textContent = S.settings.lastSync ? 'Synchro ' + S.settings.lastSync : ((typeof EMBEDDED !== 'undefined' && EMBEDDED) ? 'Données au ' + dmy(APP.meta.generated) : 'Aucune donnée'); sc.title = S.settings.lastSyncNote || ''; }
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+/* ================= ÉVÉNEMENTS ================= */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === 'tab') { S.tab = el.dataset.tab; S.page = 1; try { history.replaceState(null, '', '#' + S.tab); } catch (e) { } render(); return; }
+  if (act === 'silo') { S.siloOpen = el.dataset.silo; if (S.tab !== 'silos') S.tab = 'silos'; render(); document.getElementById('view').scrollIntoView({ block: 'start' }); return; }
+  if (act === 'closeSilo') { S.siloOpen = null; render(); return; }
+  if (act === 'preset') { applyPreset(el.dataset.p); S.page = 1; render(); return; }
+  if (act === 'resetFilters') { S.filters = { from: '', to: '', dir: 'all', mode: 'all', prod: 'all', client: 'all', silo: 'all', q: '' }; save(); S.page = 1; render(); return; }
+  if (act === 'sort') { const k = el.dataset.k; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : (k === 'n' ? -1 : 1) }; render(); return; }
+  if (act === 'page') { S.page = parseInt(el.dataset.p, 10) || 1; render(); return; }
+  if (act === 'add') { openForm(null); return; }
+  if (act === 'edit') { openForm(el.dataset.key); return; }
+  if (act === 'del') { delRecord(el.dataset.key); return; }
+  if (act === 'print') { window.print(); return; }
+  if (act === 'exportCsv') { exportCsv(); return; }
+  if (act === 'importCsv') { document.getElementById('fileIn').dataset.mode = 'import'; document.getElementById('fileIn').click(); return; }
+  if (act === 'backup') { backup(); return; }
+  if (act === 'restore') { document.getElementById('fileIn').dataset.mode = 'restore'; document.getElementById('fileIn').click(); return; }
+  if (act === 'resetLocal') { if (confirm('Annuler toutes les modifications locales ?')) { S.edits = {}; S.added = []; S.del = {}; save(); render(); toast('Modifications annulées'); } return; }
+  if (act === 'ship') { S.filters.q = el.dataset.ship; S.tab = 'pesee'; S.page = 1; render(); return; }
+  if (act === 'pivotDir') { S.pivot.dir = el.dataset.v; render(); return; }
+  if (act === 'pivotMode') { S.pivot.mode = el.dataset.v; render(); return; }
+  if (act === 'exportPivot') { exportPivot(); return; }
+  if (act === 'trDir') { S.tr.dir = el.dataset.v; save(); render(); return; }
+  if (act === 'trMode') { S.tr.mode = el.dataset.v; save(); render(); return; }
+  if (act === 'trReset') { S.tr = { from: '', to: '', q: '', dir: 'all', mode: 'all' }; save(); render(); return; }
+  if (act === 'exportTr') { exportTr(); return; }
+  if (act === 'checkUpdate') { checkUpdate(true); return; }
+  if (act === 'rollback') { rollbackUpdate(); return; }
+  if (act === 'login') { startLogin(); return; }
+  if (act === 'setPw') { openPwForm(); return; }
+  if (act === 'clearPw') { if (confirm('Retirer le mot de passe ?')) { S.settings.pw = ''; save(); render(); toast('Mot de passe retiré'); } return; }
+  if (act === 'sync') { doSync(); return; }
+  if (act === 'closeModal') { closeModal(); return; }
+});
+
+document.addEventListener('change', e => {
+  const f = e.target.dataset.f, s = e.target.dataset.s, cp = e.target.dataset.cap;
+  if (cp) {
+    const v = parseFloat(e.target.value);
+    if (!S.settings.caps) S.settings.caps = {};
+    if (v > 0) S.settings.caps[cp] = v; else delete S.settings.caps[cp];
+    save(); render(); return;
+  }
+  const tt = e.target.dataset.t;
+  if (tt) { S.tr[tt] = e.target.value; save(); render(); return; }
+  if (f) { S.filters[f] = e.target.value; S.page = 1; save(); render(); }
+  if (s) { S.settings[s] = (s === 'capacity') ? parseFloat(e.target.value) || 80000 : e.target.value; save(); render(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.t === 'q') {
+    S.tr.q = e.target.value;
+    clearTimeout(window._tq); window._tq = setTimeout(() => { save(); render(); const inp = document.querySelector('[data-t="q"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }, 260);
+    return;
+  }
+  if (e.target.dataset.f === 'q') {
+    S.filters.q = e.target.value; S.page = 1;
+    clearTimeout(window._q); window._q = setTimeout(() => { save(); render(); const inp = document.querySelector('[data-f="q"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }, 260);
+  }
+});
+
+function applyPreset(p) {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+  const iso = (yy, mm, dd) => `${yy}-${String(mm + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  if (p === 'all') { S.filters.from = ''; S.filters.to = ''; }
+  else if (p === 'month') { S.filters.from = iso(y, m, 1); S.filters.to = iso(y, m + 1, 0); }
+  else if (p === 'last') { const lm = m === 0 ? 11 : m - 1, ly = m === 0 ? y - 1 : y; S.filters.from = iso(ly, lm, 1); S.filters.to = iso(ly, lm + 1, 0); }
+  else if (p === 'year') { S.filters.from = '2026-01-01'; S.filters.to = '2026-12-31'; }
+  save();
+}
+
+/* ================= MODALES ================= */
+function openModal(html) {
+  closeModal();
+  const d = document.createElement('div');
+  d.className = 'scrim'; d.id = 'scrim';
+  d.innerHTML = html;
+  d.addEventListener('click', ev => { if (ev.target === d) closeModal(); });
+  document.body.appendChild(d);
+}
+function closeModal() { const d = document.getElementById('scrim'); if (d) d.remove(); }
+
+function openForm(id) {
+  const r = id ? allRecords().find(x => x.k === id) : null;
+  const isNew = !r;
+  const v = r || { t: 0, d: 0, dt: todayISO() + ' 08:00', dto: '', m: '', e: 0, p: 0, n: 0, c: '', s: '', pr: 'BT', nv: '', tr: '', lo: '' };
+  openModal(`<div class="modal">
+    <div class="modal-h"><h3>${isNew ? 'Nouvelle pesée' : 'Modifier la pesée'}</h3></div>
+    <div class="modal-b">
+      <div class="form-grid">
+        <label class="fld">Moyen<select class="sel" id="f_t"><option value="0"${v.t === 0 ? ' selected' : ''}>Camion</option><option value="1"${v.t === 1 ? ' selected' : ''}>Wagon</option></select></label>
+        <label class="fld">Sens<select class="sel" id="f_d"><option value="0"${v.d === 0 ? ' selected' : ''}>Réception</option><option value="1"${v.d === 1 ? ' selected' : ''}>Livraison</option></select></label>
+        <label class="fld">Date d'entrée<input class="inp" id="f_dt" type="datetime-local" value="${esc((v.dt || '').replace(' ', 'T'))}"></label>
+        <label class="fld">Matricule<input class="inp" id="f_m" value="${esc(v.m)}"></label>
+        <label class="fld">Entrée de poids (kg)<input class="inp" id="f_e" type="number" step="10" value="${v.e || 0}"></label>
+        <label class="fld">Poids de départ (kg)<input class="inp" id="f_p" type="number" step="10" value="${v.p || 0}"></label>
+        <label class="fld">Net (kg)<input class="inp" id="f_n" type="number" step="10" value="${v.n || 0}"></label>
+        <label class="fld">Client<input class="inp" id="f_c" value="${esc(v.c)}" list="cliList"></label>
+        <label class="fld">Produit<select class="sel" id="f_pr">${['BT', 'BD', 'MAÏS', 'ORGE', 'BTF'].map(p => `<option${v.pr === p ? ' selected' : ''}>${p}</option>`).join('')}</select></label>
+        <label class="fld">Silo<input class="inp" id="f_s" type="number" min="1" max="15" value="${esc(v.s)}"></label>
+        <label class="fld">Navire<input class="inp" id="f_nv" value="${esc(v.nv)}"></label>
+        <label class="fld">Transporteur<input class="inp" id="f_tr" value="${esc(v.tr)}"></label>
+        <label class="fld full">Local de déchargement<input class="inp" id="f_lo" value="${esc(v.lo)}"></label>
+      </div>
+      <datalist id="cliList">${Array.from(new Set(allRecords().map(x => x.c))).sort().map(c => `<option>${esc(c)}</option>`).join('')}</datalist>
+    </div>
+    <div class="modal-f">
+      ${isNew ? '' : `<button class="btn danger" data-act="del" data-key="${esc(id)}">Supprimer</button>`}
+      <button class="btn" data-act="closeModal">Annuler</button>
+      <button class="btn primary" id="saveRec">Enregistrer</button>
+    </div>
+  </div>`);
+  document.getElementById('f_e').addEventListener('input', autoNet);
+  document.getElementById('f_p').addEventListener('input', autoNet);
+  document.getElementById('saveRec').addEventListener('click', () => saveRecord(id));
+}
+function autoNet() {
+  const e = parseFloat(document.getElementById('f_e').value) || 0;
+  const p = parseFloat(document.getElementById('f_p').value) || 0;
+  if (p > e) document.getElementById('f_n').value = Math.round(p - e);
+}
+function saveRecord(id) {
+  const g = k => document.getElementById(k).value;
+  const rec = {
+    t: parseInt(g('f_t'), 10), d: parseInt(g('f_d'), 10),
+    dt: (g('f_dt') || '').replace('T', ' ').slice(0, 16) || todayISO() + ' 00:00',
+    dto: '', m: g('f_m').trim(), e: parseFloat(g('f_e')) || 0, p: parseFloat(g('f_p')) || 0,
+    n: parseFloat(g('f_n')) || 0, c: g('f_c').trim(), s: g('f_s').trim(),
+    pr: g('f_pr'), nv: g('f_nv').trim(), tr: g('f_tr').trim(), lo: g('f_lo').trim()
+  };
+  if (!rec.m) { toast('Matricule obligatoire'); return; }
+  if (id) { S.edits[id] = rec; }
+  else { rec.id = 'u' + Date.now(); rec.k = keyOf(rec); S.added.push(rec); }
+  save(); closeModal(); render(); toast('Pesée enregistrée');
+}
+function delRecord(id) {
+  if (!confirm('Supprimer cette pesée ?')) return;
+  const isAdded = S.added.some(a => a.k === id);
+  if (isAdded) S.added = S.added.filter(a => a.k !== id); else S.del[id] = 1;
+  delete S.edits[id];
+  save(); closeModal(); render(); toast('Pesée supprimée');
+}
+
+/* ================= MOT DE PASSE ================= */
+function hashPw(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  let h2 = 52711;
+  for (let i = s.length - 1; i >= 0; i--) h2 = ((h2 << 5) + h2 ^ s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + '.' + s.length;
+}
+function openPwForm() {
+  openModal(`<div class="modal" style="max-width:400px">
+    <div class="modal-h"><h3>${S.settings.pw ? 'Changer' : 'Définir'} le mot de passe</h3></div>
+    <div class="modal-b">
+      ${S.settings.pw ? '<label class="fld" style="margin-bottom:12px">Mot de passe actuel<input class="inp" type="password" id="pw0"></label>' : ''}
+      <label class="fld" style="margin-bottom:12px">Nouveau mot de passe<input class="inp" type="password" id="pw1"></label>
+      <label class="fld">Confirmer<input class="inp" type="password" id="pw2"></label>
+      <div class="note" style="margin-top:10px">Le mot de passe protège l'ouverture de l'application sur cet appareil. Il n'est pas récupérable : notez-le.</div>
+    </div>
+    <div class="modal-f"><button class="btn" data-act="closeModal">Annuler</button><button class="btn primary" id="savePw">Enregistrer</button></div>
+  </div>`);
+  document.getElementById('savePw').addEventListener('click', () => {
+    const p0 = (document.getElementById('pw0') || {}).value || '';
+    const p1 = document.getElementById('pw1').value, p2 = document.getElementById('pw2').value;
+    if (S.settings.pw && hashPw(p0) !== S.settings.pw) { toast('Mot de passe actuel incorrect'); return; }
+    if (p1.length < 3) { toast('Trop court (3 caractères minimum)'); return; }
+    if (p1 !== p2) { toast('Les deux saisies diffèrent'); return; }
+    S.settings.pw = hashPw(p1); save(); closeModal(); render(); toast('Mot de passe enregistré');
+  });
+}
+function lockScreen() {
+  const d = document.createElement('div');
+  d.className = 'lock'; d.id = 'lock';
+  d.innerHTML = `<div class="lock-card">
+    <div class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V9l4-4 4 4v11"/><path d="M13 20V13l3-2.5 3 2.5v7"/><path d="M3 20h18"/></svg></div>
+    <h2>FINALOG</h2><p>Entrez le mot de passe pour ouvrir le tableau de bord</p>
+    <input type="password" id="lockIn" autocomplete="current-password" placeholder="••••••">
+    <div class="err" id="lockErr"></div>
+    <button class="btn primary" id="lockBtn">Ouvrir</button>
+  </div>`;
+  document.body.appendChild(d);
+  const go = () => {
+    const v = document.getElementById('lockIn').value;
+    if (hashPw(v) === S.settings.pw) { d.remove(); } else { document.getElementById('lockErr').textContent = 'Mot de passe incorrect'; }
+  };
+  document.getElementById('lockBtn').addEventListener('click', go);
+  document.getElementById('lockIn').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  setTimeout(() => document.getElementById('lockIn').focus(), 80);
+}
+
+/* Premier lancement : il choisit son propre code d'ouverture. */
+function codeSetup() {
+  const d = document.createElement('div');
+  d.className = 'lock'; d.id = 'codesetup';
+  d.innerHTML = `<div class="lock-card">
+    <div class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V9l4-4 4 4v11"/><path d="M13 20V13l3-2.5 3 2.5v7"/><path d="M3 20h18"/></svg></div>
+    <h2>FINALOG</h2>
+    <p>Choisissez le code qui ouvrira l’application</p>
+    <input type="password" id="cs1" inputmode="numeric" autocomplete="new-password" placeholder="votre code">
+    <input type="password" id="cs2" inputmode="numeric" autocomplete="new-password" placeholder="confirmer" style="margin-top:8px">
+    <div class="err" id="csErr"></div>
+    <button class="btn primary" id="csBtn">Enregistrer le code</button>
+    <button class="btn" id="csLater" style="margin-top:10px;background:none;border:none;color:var(--ink3);font-weight:400">Plus tard</button>
+  </div>`;
+  document.body.appendChild(d);
+  const done = (code) => {
+    if (code) S.settings.pw = hashPw(code);
+    S.settings.pwAsked = true; save(); d.remove(); render();
+    if (code) toast('Code enregistré');
+  };
+  document.getElementById('csBtn').addEventListener('click', () => {
+    const a = document.getElementById('cs1').value.trim(), b = document.getElementById('cs2').value.trim();
+    if (a.length < 3) { document.getElementById('csErr').textContent = 'Trois caractères minimum'; return; }
+    if (a !== b) { document.getElementById('csErr').textContent = 'Les deux saisies diffèrent'; return; }
+    done(a);
+  });
+  document.getElementById('csLater').addEventListener('click', () => done(''));
+  setTimeout(() => document.getElementById('cs1').focus(), 80);
+}
+
+/* ================= EXPORTS ================= */
+function download(name, text, mime) {
+  const b = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function csvCell(v) { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function exportCsv() {
+  const rows = view();
+  const head = ['MATRICULE', "DATE D'ENTREE", 'ENTREE DE POIDS', 'DATE DE SORTIE', 'POIDS DE DEPART', 'NET', 'SENS', 'MOYEN', 'CLIENT', 'NAVIRE', 'SILO', 'PRODUIT', 'TRANSPORTEUR', 'LOCAL'];
+  const lines = [head.join(';')];
+  for (const r of rows) {
+    lines.push([r.m, r.dt, r.e, r.dto, r.p, r.n, r.d === 1 ? 'LIVRAISON' : 'RECEPTION', r.t === 1 ? 'WAGON' : 'CAMION', r.c, r.nv, r.s, r.pr, r.tr, r.lo].map(csvCell).join(';'));
+  }
+  download('FINALOG_pesees_' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast(n(rows.length) + ' lignes exportées');
+}
+function exportPivot() {
+  const { dir, mode } = S.pivot;
+  const rows = view().filter(r => (dir === 'all' || r.d === (dir === 'liv' ? 1 : 0)) && (mode === 'all' || r.t === (mode === 'camion' ? 0 : 1)));
+  const keys = Array.from(new Set(rows.map(r => r.c))).sort();
+  const lines = [['CLIENT'].concat(MONTHS).concat(['TOTAL']).join(';')];
+  for (const k of keys) {
+    const cells = new Array(12).fill(0);
+    rows.filter(r => r.c === k).forEach(r => { const mi = parseInt(r.dt.slice(5, 7), 10) - 1; if (mi >= 0 && mi < 12) cells[mi] += r.n || 0; });
+    lines.push([k].concat(cells.map(c => (c / 1000).toFixed(2).replace('.', ','))).concat([(cells.reduce((a, b) => a + b, 0) / 1000).toFixed(2).replace('.', ',')]).join(';'));
+  }
+  download('FINALOG_clients_' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('Tableau exporté');
+}
+
+function exportTr() {
+  const rows = trRows();
+  const keys = Array.from(new Set(rows.map(r => r.tr || '—'))).sort();
+  const lines = [['TRANSPORTEUR'].concat(MONTHS).concat(['TOTAL']).join(';')];
+  let gtot = 0;
+  for (const k of keys) {
+    const cells = new Array(12).fill(0);
+    rows.filter(r => (r.tr || '—') === k).forEach(r => { const mi = parseInt(r.dt.slice(5, 7), 10) - 1; if (mi >= 0 && mi < 12) cells[mi] += r.n || 0; });
+    const tot = cells.reduce((x, y) => x + y, 0); gtot += tot;
+    lines.push([k].concat(cells.map(c => (c / 1000).toFixed(2).replace('.', ','))).concat([(tot / 1000).toFixed(2).replace('.', ',')]).join(';'));
+  }
+  lines.push(['TOTAL'].concat(new Array(12).fill('')).concat([(gtot / 1000).toFixed(2).replace('.', ',')]).join(';'));
+  download('FINALOG_transporteurs_' + todayISO() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('Tableau des transporteurs exporté');
+}
+
+function backup() {
+  const data = { v: 1, at: new Date().toISOString(), edits: S.edits, added: S.added, del: S.del, settings: { capacity: S.settings.capacity, syncUrl: S.settings.syncUrl, siloUrl: S.settings.siloUrl, pw: S.settings.pw } };
+  download('FINALOG_sauvegarde_' + todayISO() + '.json', JSON.stringify(data), 'application/json');
+  toast('Sauvegarde créée');
+}
+
+/* ================= IMPORT CSV / XLSX ================= */
+function parseCsv(text) {
+  text = text.replace(/^\ufeff/, '');
+  const first = text.slice(0, text.indexOf('\n') + 1 || 200);
+  const delim = (first.split(';').length >= first.split(',').length) ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else {
+      if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+  }
+  if (cell.length || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function normHead(h) {
+  return String(h || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+function numOf(v) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return v;
+  const s = String(v).replace(/\s|\u00a0/g, '').replace(',', '.');
+  const f = parseFloat(s);
+  return isNaN(f) ? 0 : f;
+}
+function dateOf(v) {
+  if (v instanceof Date) return v;
+  if (typeof v === 'number') return xlDate(v);
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:[ T](\d{2}):(\d{2}))?/);
+  if (m) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)); }
+  return null;
+}
+function xlDate(serial) {
+  const ms = Math.round((serial - 25569) * 86400000);
+  const d = new Date(ms);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+}
+function isoDT(d) {
+  if (!d) return '';
+  const p = x => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const PRODNORM = { 'BT': 'BT', 'BD': 'BD', 'MAIS': 'MAÏS', 'MAÏS': 'MAÏS', 'OR': 'ORGE', 'ORGE': 'ORGE', 'BTF': 'BTF' };
+function normProd(v) { const k = normHead(v); return PRODNORM[k] || String(v || '').trim().toUpperCase(); }
+
+function rowsToRecords(aoa, sheetName) {
+  // aoa: tableau de tableaux, 1re ligne = en-têtes
+  if (!aoa || aoa.length < 2) return [];
+  const head = aoa[0].map(normHead);
+  const idx = (...names) => { for (const nm of names) { const i = head.indexOf(nm); if (i >= 0) return i; } return -1; };
+  const iMat = idx('MATRICULE'), iIn = idx('DATEDENTREE', 'DATEENTREE', 'DATEDENTRE', 'DATEENTRE'), iE = idx('ENTREEDEPOIDS'),
+    iOut = idx('DATESORTIE'), iP = idx('POIDSDEDEPART', 'POIDSDPART'), iN = idx('NET'),
+    iCli = idx('CLIENT'), iCli2 = idx('CLIENT2'), iShip = idx('NAVIRE'), iSilo = idx('SILO'),
+    iProd = idx('PRODUIT'), iTr = idx('TRANSPORTEUR'), iLo = idx('LOCAUXDECHARGEMENT', 'LOCAUXDECHARG'),
+    iBL = idx('BONDELIVRAISON'), iRL = idx('RECPLIV'), iSens = idx('SENS'), iMoyen = idx('MOYEN');
+  if (iN < 0 && iP < 0) return [];
+  const isWagon = /wagon/i.test(sheetName || '');
+  const out = [];
+  for (let r = 1; r < aoa.length; r++) {
+    const row = aoa[r];
+    if (!row || row.every(c => c === '' || c == null)) continue;
+    const d = dateOf(row[iIn]);
+    if (!d) continue;
+    let dir = null;
+    if (iSens >= 0 && row[iSens]) dir = /LIVR/i.test(row[iSens]) ? 1 : 0;
+    if (dir === null && iBL >= 0) dir = /RECEP/i.test(String(row[iBL])) ? 0 : (/LIVR/i.test(String(row[iBL])) ? 1 : null);
+    if (dir === null && iRL >= 0) dir = /RECEP/i.test(String(row[iRL])) ? 0 : (/LIVR/i.test(String(row[iRL])) ? 1 : null);
+    if (dir === null) continue;
+    const type = (iMoyen >= 0 && row[iMoyen]) ? (/WAGON/i.test(row[iMoyen]) ? 1 : 0) : (iRL >= 0 || isWagon ? 1 : 0);
+    const e = numOf(row[iE]), p = numOf(row[iP]);
+    let net = numOf(row[iN]);
+    if (!net && p > e) net = p - e;
+    const dOut = iOut >= 0 ? dateOf(row[iOut]) : null;
+    let cli = iCli >= 0 ? String(row[iCli] || '').trim() : '';
+    if (iCli2 >= 0 && row[iCli2]) cli = String(row[iCli2]).trim();
+    out.push({
+      t: type, d: dir, dt: isoDT(d), dto: dOut ? isoDT(dOut) : '',
+      m: String(row[iMat] == null ? '' : row[iMat]).trim(), e, p, n: net,
+      c: (cli || '—').toUpperCase(), s: String(row[iSilo] == null ? '' : row[iSilo]).trim(),
+      pr: normProd(iProd >= 0 ? row[iProd] : ''),
+      nv: String(iShip >= 0 ? row[iShip] || '' : '').trim(),
+      tr: String(iTr >= 0 ? row[iTr] || '' : '').trim(),
+      lo: String(iLo >= 0 ? row[iLo] || '' : '').trim()
+    });
+  }
+  return out;
+}
+
+/* --------- mini lecteur xlsx (zip + xml) --------- */
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('fichier zip invalide');
+  const nEnt = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder(), files = {};
+  let p = cdOff;
+  for (let i = 0; i < nEnt; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    const lnlen = dv.getUint16(lho + 26, true), lelen = dv.getUint16(lho + 28, true);
+    const dstart = lho + 30 + lnlen + lelen;
+    files[name] = { method, data: u8.subarray(dstart, dstart + csize) };
+    p += 46 + nlen + elen + clen;
+  }
+  return files;
+}
+async function inflate(f) {
+  if (!f) return '';
+  if (f.method === 0) return new TextDecoder().decode(f.data);
+  if (typeof DecompressionStream === 'undefined') throw new Error('décompression non disponible sur cet appareil');
+  const stream = new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const ab = await new Response(stream).arrayBuffer();
+  return new TextDecoder().decode(new Uint8Array(ab));
+}
+function colIdx(ref) {
+  const m = String(ref).match(/^([A-Z]+)/);
+  if (!m) return 0;
+  let s = 0; for (const ch of m[1]) s = s * 26 + (ch.charCodeAt(0) - 64);
+  return s - 1;
+}
+async function readXlsx(buf) {
+  const files = await unzip(buf);
+  const get = n => files[n] ? inflate(files[n]) : Promise.resolve('');
+  const parse = s => new DOMParser().parseFromString(s, 'application/xml');
+
+  const ssXml = await get('xl/sharedStrings.xml');
+  let shared = [];
+  if (ssXml) shared = Array.from(parse(ssXml).getElementsByTagName('si'))
+    .map(si => Array.from(si.getElementsByTagName('t')).map(t => t.textContent).join(''));
+
+  const stXml = await get('xl/styles.xml');
+  const dateXf = new Set();
+  if (stXml) {
+    const doc = parse(stXml);
+    const custom = new Map();
+    Array.from(doc.getElementsByTagName('numFmt')).forEach(nf => {
+      custom.set(+nf.getAttribute('numFmtId'), nf.getAttribute('formatCode') || '');
+    });
+    const builtin = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47, 27, 28, 29, 30, 31, 36, 50, 57]);
+    const xfs = doc.getElementsByTagName('cellXfs')[0];
+    if (xfs) Array.from(xfs.getElementsByTagName('xf')).forEach((xf, i) => {
+      const id = +xf.getAttribute('numFmtId');
+      const code = custom.get(id) || '';
+      if (builtin.has(id) || /(^|[^\\])(yy|dd|d\/m|m\/d)/.test(code)) dateXf.add(i);
+    });
+  }
+
+  const wbXml = await get('xl/workbook.xml');
+  const relXml = await get('xl/_rels/workbook.xml.rels');
+  const rels = {};
+  if (relXml) Array.from(parse(relXml).getElementsByTagName('Relationship')).forEach(r => { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+  const sheets = [];
+  if (wbXml) {
+    Array.from(parse(wbXml).getElementsByTagName('sheet')).forEach(s => {
+      const rid = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      let target = rels[rid] || '';
+      if (target && target[0] !== '/') target = 'xl/' + target.replace(/^\.\//, '');
+      sheets.push({ name: s.getAttribute('name'), path: target.replace(/^\//, '') });
+    });
+  }
+  const out = {};
+  for (const sh of sheets) {
+    const xml = await get(sh.path);
+    if (!xml) continue;
+    const doc = parse(xml);
+    const aoa = [];
+    Array.from(doc.getElementsByTagName('row')).forEach(rowEl => {
+      const rIdx = (+rowEl.getAttribute('r') || aoa.length + 1) - 1;
+      const arr = [];
+      Array.from(rowEl.getElementsByTagName('c')).forEach(c => {
+        const ci = colIdx(c.getAttribute('r') || 'A1');
+        const tAttr = c.getAttribute('t');
+        const vEl = c.getElementsByTagName('v')[0];
+        const isEl = c.getElementsByTagName('is')[0];
+        let val = '';
+        if (tAttr === 's') val = shared[+(vEl ? vEl.textContent : 0)] || '';
+        else if (tAttr === 'inlineStr') val = isEl ? Array.from(isEl.getElementsByTagName('t')).map(x => x.textContent).join('') : '';
+        else if (tAttr === 'str') val = vEl ? vEl.textContent : '';
+        else if (tAttr === 'b') val = vEl && vEl.textContent === '1' ? 'VRAI' : 'FAUX';
+        else if (vEl) {
+          const num = parseFloat(vEl.textContent);
+          const sIdx = +(c.getAttribute('s') || -1);
+          val = (dateXf.has(sIdx) && !isNaN(num)) ? xlDate(num) : (isNaN(num) ? vEl.textContent : num);
+        }
+        arr[ci] = val;
+      });
+      for (let i = 0; i < arr.length; i++) if (arr[i] === undefined) arr[i] = '';
+      aoa[rIdx] = arr;
+    });
+    out[sh.name] = aoa.filter(r => r && r.length);
+  }
+  return out;
+}
+
+/* --------- fichier choisi --------- */
+async function onFilePicked(e) {
+  const inp = e.target, file = inp.files && inp.files[0];
+  const mode = inp.dataset.mode || 'import';
+  inp.value = '';
+  if (!file) return;
+  try {
+    if (mode === 'restore') {
+      const txt = await file.text();
+      const d = JSON.parse(txt);
+      if (!d || typeof d !== 'object') throw new Error('sauvegarde illisible');
+      S.edits = d.edits || {}; S.added = d.added || []; S.del = d.del || {};
+      if (d.settings) S.settings = Object.assign({}, S.settings, d.settings);
+      save(); render(); toast('Sauvegarde restaurée');
+      return;
+    }
+    if (/\.json$/i.test(file.name)) { toast('Fichier JSON : utilisez « Restaurer »'); return; }
+    let recs = [];
+    if (/\.xlsx$/i.test(file.name)) {
+      const sheets = await readXlsx(await file.arrayBuffer());
+      for (const name of Object.keys(sheets)) {
+        const rs = rowsToRecords(sheets[name], name);
+        if (rs.length) recs = recs.concat(rs);
+      }
+    } else {
+      recs = rowsToRecords(parseCsv(await file.text()), file.name);
+    }
+    if (!recs.length) { toast('Aucune pesée reconnue dans ce fichier'); return; }
+    // éviter les doublons exacts
+    const seen = new Set(allRecords().map(r => r.t + '|' + r.dt + '|' + r.m + '|' + Math.round(r.n)));
+    let added = 0;
+    recs.forEach(r => {
+      const k = r.t + '|' + r.dt + '|' + r.m + '|' + Math.round(r.n);
+      if (seen.has(k)) return;
+      seen.add(k); r.id = 'u' + Date.now() + '_' + (added++); S.added.push(r);
+    });
+    save(); render(); toast(added ? added + ' pesée(s) importée(s)' : 'Aucune nouvelle ligne');
+  } catch (err) {
+    toast('Import impossible : ' + err.message);
+  }
+}
+
+/* --------- synchronisation OneDrive --------- */
+function dlUrl(u) {
+  if (!u) return '';
+  return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+}
+async function fetchXlsx(url) {
+  const u8 = await netGet(dlUrl(url));
+  if (u8.length > 2 && u8[0] === 0x3C && u8[1] === 0x21) throw new Error('session Microsoft expirée');
+  return await readXlsx(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+}
+/* Applique les deux classeurs lus (octets) a l'application. */
+async function applyWorkbookBytes(livBytes, etatBytes) {
+  const s = S.settings;
+  const sheets = await readXlsx(livBytes.buffer.slice(livBytes.byteOffset, livBytes.byteOffset + livBytes.byteLength));
+  let recs = [];
+  for (const name of Object.keys(sheets)) {
+    const rs = rowsToRecords(sheets[name], name);
+    if (rs.length > 50) recs = recs.concat(rs);
+  }
+  if (!recs.length) throw new Error('aucune pesée reconnue dans le classeur');
+  BASE.length = 0;
+  recs.forEach((r, i) => { r.id = 'b' + i; r.k = keyOf(r); BASE.push(r); });
+  const keys = new Set(BASE.map(r => r.k));
+  Object.keys(S.edits).forEach(k => { if (!keys.has(k)) delete S.edits[k]; });
+  Object.keys(S.del).forEach(k => { if (!keys.has(k)) delete S.del[k]; });
+  let lotsMsg = '';
+  if (etatBytes) {
+    try {
+      const sh2 = await readXlsx(etatBytes.buffer.slice(etatBytes.byteOffset, etatBytes.byteOffset + etatBytes.byteLength));
+      const aoa = sh2['ETAT SILO'] || sh2[Object.keys(sh2)[0]];
+      const lots = parseLots(aoa);
+      if (lots.length) { LOTS.length = 0; lots.forEach(l => LOTS.push(l)); }
+      else lotsMsg = ' · état des silos : aucun lot reconnu';
+    } catch (e2) { lotsMsg = ' · état des silos non lu'; }
+  }
+  const now = new Date();
+  s.lastSync = dmy(now.toISOString().slice(0, 10)) + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  s.lastSyncNote = 'À jour · ' + recs.length + ' pesées · ' + LOTS.length + ' lots' + lotsMsg;
+  s.lastSyncAt = Date.now();
+  s.syncBusy = false;
+  save(); render();
+  try { snapshotData(); } catch (e) { }
+  return recs.length;
+}
+
+/* Synchronisation : dossier OneDrive partage (sans compte) ou session Microsoft.
+   En cas d'echec, les chiffres deja charges restent en place. */
+async function doSync(quiet) {
+  const s = S.settings;
+  const lLiv = String(s.linkLiv || '').trim();
+  const lEtat = String(s.linkEtat || '').trim();
+  const pub = String(s.publicLink || '').trim();
+  if (!pub && !lLiv) {
+    const a = authState();
+    if (!a.signedIn || a.expired) {
+      s.lastSyncNote = 'Connectez-vous d’abord à votre compte Microsoft : c’est la connexion qui donne accès aux classeurs.';
+      save();
+      if (!quiet) { S.tab = 'settings'; render(); toast('Connectez-vous d’abord'); }
+      return;
+    }
+  }
+  if (!quiet) { s.syncBusy = true; save(); render(); toast('Synchronisation…'); }
+  try {
+    if (lLiv) {
+      const liv = await nativeDownload(dlLink(lLiv));
+      let etatBytes = null;
+      if (lEtat) { try { etatBytes = await nativeDownload(dlLink(lEtat)); } catch (e2) { } }
+      const n = await applyWorkbookBytes(liv, etatBytes);
+      if (!quiet) toast('Synchronisé : ' + n + ' pesées');
+      return;
+    }
+    if (pub) {
+      const livLoc = await odPublicLocate(pub, OD_FILE_LIV);
+      if (!livLoc) throw new Error('Classeur des camions introuvable dans le dossier partagé');
+      const liv = await odPublicBytes(livLoc);
+      let etatBytes = null;
+      const etatLoc = await odPublicLocate(pub, OD_FILE_ETAT);
+      if (etatLoc) etatBytes = (await odPublicBytes(etatLoc)).bytes;
+      const n = await applyWorkbookBytes(liv.bytes, etatBytes);
+      if (!quiet) toast('Synchronisé : ' + n + ' pesées');
+      return;
+    }
+    const src = await odResolveWorkbooks();
+    const liv = await odBytes(src.cid, src.liv);
+    let etatBytes = null;
+    if (src.etat) { try { etatBytes = (await odBytes(src.cid, src.etat)).bytes; } catch (e2) { } }
+    const n = await applyWorkbookBytes(liv.bytes, etatBytes);
+    setAuth({ signedIn: true, expired: false, at: Date.now() });
+    if (!quiet) toast('Synchronisé : ' + n + ' pesées');
+  } catch (err) {
+    let msg = String((err && err.message) || err);
+    if (/HTTP 40[13]|session|authentif|sign in|inattendue|page/i.test(msg)) {
+      msg = 'Session terminée. Appuyez sur « Se connecter », puis sur « Synchroniser ».';
+      markExpired();
+    } else if (/introuvable/i.test(msg)) {
+      msg = 'Vos classeurs ne sont pas dans ce dossier OneDrive. Vérifiez qu’ils y sont bien.';
+    } else if (/réseau|répondu|refusé|non accessible|absent/i.test(msg)) {
+      msg = 'OneDrive n’a pas répondu. Réessayez dans un instant.';
+    } else if (/aucune pesée/i.test(msg)) {
+      msg = 'Le classeur a été lu mais aucune pesée n’a été reconnue.';
+    }
+    s.lastSyncNote = ((typeof EMBEDDED !== 'undefined' && EMBEDDED) ? 'Hors ligne — chiffres du ' + dmy(APP.meta.generated) + '. ' : '') + msg;
+    s.lastSyncAt = Date.now();
+    s.syncBusy = false;
+    save(); render();
+    if (!quiet) toast('Synchronisation impossible');
+  }
+}
+function parseLots(aoa) {
+  if (!aoa || aoa.length < 3) return [];
+  const head = (aoa.find(r => r && r.some(c => normHead(c) === 'SILO')) || []).map(normHead);
+  const start = aoa.indexOf(aoa.find(r => r && r.some(c => normHead(c) === 'SILO'))) + 1;
+  const out = [];
+  for (let i = start; i < aoa.length; i++) {
+    const row = aoa[i]; if (!row) continue;
+    const d = dateOf(row[0]);
+    if (!d) continue;
+    out.push({
+      date: isoDT(d).slice(0, 10), silo: String(row[1] || '').trim(),
+      wn: numOf(row[2]), wq: numOf(row[3]), cn: numOf(row[6]), cq: numOf(row[7]),
+      client: String(row[10] || '').trim(), nature: String(row[12] || '').trim(),
+      origine: String(row[13] || '').trim(), navire: String(row[14] || '').trim(),
+      stock: numOf(row[16]), obs: String(row[18] || '').trim()
+    });
+  }
+  return out;
+}
+
+/* ================= INIT ================= */
+function isPhone() {
+  try { return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+}
+function scheduleAutoSync() {
+  const emb = (typeof EMBEDDED !== 'undefined' && EMBEDDED);
+  const pub = String(S.settings.publicLink || '').trim();
+  const lLiv = String(S.settings.linkLiv || '').trim();
+  if (emb && !pub && !lLiv) return;
+  /* Sur telephone, la lecture des classeurs passe par OneDrive et peut faire
+     apparaitre une fenetre : elle ne se lance donc que sur le bouton. */
+  if (isPhone()) return;
+  const ready = () => { if (S.settings.syncBusy) return false; if (pub || lLiv) return true; const a = authState(); return a.signedIn && !a.expired; };
+  setTimeout(() => { if (ready()) doSync(true); }, 2500);
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && ready()) doSync(true);
+  }, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ready() && Date.now() - (S.settings.lastSyncAt || 0) > 60000) doSync(true);
+  });
+}
+
+function init() {
+  if (applyStoredUpdate()) return;   // une version téléchargée plus récente prend la main
+  load();
+  const h = (location.hash || '').replace('#', '');
+  if (h && TABS.some(t => t.id === h)) S.tab = h;
+  shell();
+  render();
+  try { snapshotData(); } catch (e) { }
+  if (S.settings.pw) lockScreen();
+  else if (typeof EMBEDDED !== 'undefined' && EMBEDDED && !S.settings.pwAsked) codeSetup();
+  scheduleAutoSync();
+  /* Verification de version : uniquement sur le bouton des Reglages. */
+}
+document.addEventListener('DOMContentLoaded', init);
+
+/* ================= MISE À JOUR EN LIGNE =================
+   Le manifeste (JSON) publié à une adresse fixe décrit la dernière version :
+   { "version":"2026.12.21.9", "url":"https://…/shell.html",
+     "sha256":"…", "sig":"…", "note":"…" }
+   - l'empreinte sha256 couvre le fichier téléchargé ;
+   - la signature couvre l'empreinte, avec une clé qui n'existe que dans
+     l'application : un fichier déposé par quelqu'un d'autre est refusé ;
+   - la version précédente est conservée, et un bouton des Réglages y revient.
+   Le fichier publié ne contient ni chiffres ni liens de classeurs : les
+   données déjà présentes sur l'appareil sont réinjectées avant l'affichage.
+   ========================================================= */
+const UPD_KEY = 'finalog.update.v1';
+const UPD_PREV = 'finalog.update.prev';
+const UPD_APPLIED = 'finalog.update.applied';
+
+/* Adresse fixe du manifeste (remplie à la construction). */
+const UPD_MANIFEST_URL = 'https://raw.githubusercontent.com/Anas01234567/finalog-update/main/manifest.json';
+
+/* Clé de signature : elle vit dans l'application, jamais dans un fichier publié. */
+const UPD_SECRET = 'f1n4l0g-2026-9c1e7b4a5d2f8e3c6a0b7d9e4f1c2a8b';
+
+function cmpVer(a, b) {
+  const pa = String(a || '0').split('.').map(x => parseInt(x, 10) || 0);
+  const pb = String(b || '0').split('.').map(x => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+function storedUpdate() {
+  try { const r = localStorage.getItem(UPD_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+}
+function hasPrevious() {
+  try { return !!localStorage.getItem(UPD_PREV) || !!localStorage.getItem(UPD_KEY); } catch (e) { return false; }
+}
+function updSource() {
+  const u = storedUpdate();
+  if (u && u.version && cmpVer(u.version, APP_VERSION) > 0) return 'mise à jour en ligne (' + u.version + ')';
+  return 'fournie avec l’application';
+}
+function updWhen(ts) {
+  if (!ts) return 'jamais';
+  const d = new Date(ts), p = x => String(x).padStart(2, '0');
+  return dmy(d.toISOString().slice(0, 10)) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+/* SHA-256 en JS pur : crypto.subtle n'existe pas sur une page file:// */
+function sha256hex(str) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const u8 = new TextEncoder().encode(str);
+  const l = u8.length, padTo = Math.ceil((l + 9) / 64) * 64;
+  const b = new Uint8Array(padTo); b.set(u8); b[l] = 0x80;
+  const dv = new DataView(b.buffer);
+  dv.setUint32(padTo - 8, Math.floor(l / 536870912));
+  dv.setUint32(padTo - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < padTo; i += 64) {
+    for (let t = 0; t < 16; t++) w[t] = dv.getUint32(i + t * 4);
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+      const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    let a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & bb) ^ (a & c) ^ (bb & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + bb) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  return H.map(x => x.toString(16).padStart(8, '0')).join('');
+}
+
+/* Signature d'une empreinte : sans la clé, impossible d'en produire une valable. */
+function updSig(sha) { return sha256hex(UPD_SECRET + '|' + String(sha || '').toLowerCase()); }
+
+/* Les chiffres et les liens restent sur l'appareil : la version téléchargée ne
+   contient que l'écran et le code, on lui réinjecte ce qui est déjà ici. */
+const DATA_KEY = 'finalog.data.v1';
+function snapshotData() {
+  try {
+    if (!BASE.length) return;
+    const payload = {
+      fields: FIELDS,
+      records: BASE.map(function (o) { return FIELDS.map(function (k) { return o[k]; }); }),
+      lots: LOTS,
+      meta: Object.assign({}, APP.meta, { embedded: true })
+    };
+    localStorage.setItem(DATA_KEY, JSON.stringify(payload));
+  } catch (e) { }
+}
+function injectData(html) {
+  let payload = null;
+  try { payload = localStorage.getItem(DATA_KEY); } catch (e) { }
+  if (!payload) return html;
+  const safe = payload.replace(/<\//g, '<\\/');
+  const re = /(<script id="appdata" type="application\/json">)[\s\S]*?(<\/script>)/;
+  if (!re.test(html)) return html;
+  return html.replace(re, function (m, a, b) { return a + safe + b; });
+}
+
+/* Au démarrage : plus aucune substitution de document. Remplacer la page en
+   cours par document.write laissait une fenêtre blanche ; on purge donc toute
+   mise à jour stockée par une version précédente, et l'application fournie
+   s'affiche toujours. */
+function applyStoredUpdate() {
+  try {
+    localStorage.removeItem(UPD_KEY);
+    localStorage.removeItem(UPD_PREV);
+    sessionStorage.removeItem(UPD_APPLIED);
+  } catch (e) { }
+  return false;
+}
+
+async function fetchText(url) { return await netGetText(url); }
+
+function verifyManifest(man) {
+  if (!man || !man.version) throw new Error('manifeste illisible');
+  if (!man.url) throw new Error('aucune adresse de fichier');
+  if (!man.sha256 || !man.sig) throw new Error('manifeste non signé');
+  if (updSig(man.sha256) !== String(man.sig).toLowerCase()) throw new Error('signature invalide');
+  return man;
+}
+
+async function checkUpdate(manual) {
+  const url = String(S.settings.updateUrl || '').trim() || UPD_MANIFEST_URL;
+  if (manual) toast('Vérification…');
+  if (!url) {
+    if (manual) toast('Aucune adresse de mise à jour');
+    return;
+  }
+  try {
+    const man = verifyManifest(JSON.parse(await fetchText(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now())));
+    S.settings.lastUpdateCheck = Date.now();
+    if (cmpVer(man.version, APP_VERSION) <= 0) {
+      S.settings.lastUpdateNote = 'À jour · version ' + APP_VERSION;
+      if (manual) toast('Déjà à jour · ' + APP_VERSION);
+    } else {
+      S.settings.lastUpdateNote = 'Version ' + man.version + ' disponible : une nouvelle application vous sera envoyée.';
+      if (manual) toast('Version ' + man.version + ' disponible');
+    }
+    save(); render();
+  } catch (e) {
+    S.settings.lastUpdateCheck = Date.now();
+    S.settings.lastUpdateNote = 'Échec : ' + (e && e.message ? e.message : 'erreur réseau');
+    save(); render();
+    if (manual) toast('Vérification impossible');
+  }
+}
+
+/* Revenir à la version d'avant, ou à celle fournie avec l'application. */
+function rollbackUpdate() {
+  let prev = null;
+  try { prev = localStorage.getItem(UPD_PREV); } catch (e) { }
+  try {
+    if (prev) { localStorage.setItem(UPD_KEY, prev); localStorage.removeItem(UPD_PREV); }
+    else { localStorage.removeItem(UPD_KEY); }
+    sessionStorage.removeItem(UPD_APPLIED);
+  } catch (e) { }
+  try { toast('Retour à la version précédente'); } catch (e) { }
+  setTimeout(function () { location.reload(); }, 300);
+}
+
+/* ================= SESSION MICROSOFT / ONEDRIVE =================
+   L'application se connecte une fois au compte Microsoft de l'utilisateur.
+   La session est gardée par la coque (WebView Android / Electron) : les
+   requêtes suivantes passent par la passerelle native, qui joint le cookie
+   de session. Sans passerelle (page ouverte dans un navigateur), on retombe
+   sur fetch() classique.
+   Contrat de la passerelle : fetch(url) -> { ok, status, login, base64 }
+   =============================================================== */
+function netBridge() {
+  if (typeof window === 'undefined') return null;
+  if (window.FINALOG_NET && typeof window.FINALOG_NET.fetch === 'function') return window.FINALOG_NET;
+  if (window.finalogNet && typeof window.finalogNet.fetch === 'function') return window.finalogNet;
+  return null;
+}
+function hasNativeNet() { return !!netBridge(); }
+
+function b64ToBytes(b64) {
+  const bin = atob(String(b64 || ''));
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function bytesToText(u8) { return new TextDecoder('utf-8').decode(u8); }
+
+/* Récupère une URL : passerelle native si présente, sinon fetch. */
+async function netGet(url) {
+  const b = netBridge();
+  if (b) {
+    const r = await b.fetch(url);
+    if (r && r.login) { markExpired(); throw new Error('session Microsoft expirée'); }
+    if (!r || r.ok === false) throw new Error((r && r.error) || 'réseau indisponible');
+    return b64ToBytes(r.base64);
+  }
+  const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return new Uint8Array(await res.arrayBuffer());
+}
+async function netGetText(url) {
+  const u8 = await netGet(url);
+  const t = bytesToText(u8);
+  if (/^\s*<(!DOCTYPE|html)/i.test(t) && t.length > 2000 && !/<\/html>\s*$/i.test(t)) {
+    markExpired(); throw new Error('réponse inattendue (connexion ?)');
+  }
+  return t;
+}
+
+/* État de connexion */
+function authState() {
+  const a = S.settings.auth || {};
+  return { signedIn: !!a.signedIn, at: a.at || 0, expired: !!a.expired, native: hasNativeNet() };
+}
+function setAuth(patch) { S.settings.auth = Object.assign({}, S.settings.auth || {}, patch); save(); }
+function markExpired() {
+  const a = S.settings.auth || {};
+  if (a.signedIn) { setAuth({ expired: true }); try { render(); } catch (e) { } }
+}
+function startLogin() {
+  const f = window.FINALOG_LOGIN || window.finalogLogin;
+  if (f && typeof f.open === 'function') { f.open(); return; }
+  toast('La connexion Microsoft se fait dans l’application installée');
+}
+/* Appelée par la coque quand la connexion est terminée */
+function onLoginDone(ok) {
+  if (ok) { setAuth({ signedIn: true, expired: false, at: Date.now() }); toast('Compte Microsoft connecté'); doSync(false); }
+  else { setAuth({ signedIn: false, expired: true }); }
+  render();
+}
+
+function authBar() {
+  if (typeof EMBEDDED !== 'undefined' && EMBEDDED) return '';
+  if (!BASE.length && !LOTS.length) return '';   // l'ecran d'accueil porte deja les deux boutons
+  const a = authState();
+  if (!a.native && !(typeof window !== 'undefined' && (window.FINALOG_LOGIN || window.finalogLogin))) return '';
+  if (a.expired || (!a.signedIn && S.settings.lastSync)) {
+    return `<div class="authbar warn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+      <div><b>Session Microsoft expirée.</b> Les chiffres affichés viennent de la dernière lecture${S.settings.lastSync ? ' (' + esc(S.settings.lastSync) + ')' : ''}.
+      <button class="btn sm" data-act="login">Reconnecter</button></div></div>`;
+  }
+  if (!a.signedIn) {
+    return `<div class="authbar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+      <div><b>Pas encore connecté.</b> Connectez-vous une fois à votre compte Microsoft pour lire les classeurs OneDrive.
+      <button class="btn sm primary" data-act="login">Se connecter</button></div></div>`;
+  }
+  return '';
+}
+
+/* ================= LECTURE DES CLASSEURS ONEDRIVE =================
+   OneDrive ne livre pas un classeur quand on ouvre son lien direct : il
+   renvoie la page web de l'application. On passe donc par son API de
+   donnees, avec la session Microsoft ouverte par la coque :
+     1. on localise l'element (identifiant + nom + taille),
+     2. on demande son adresse de telechargement signee,
+     3. on telecharge les octets du fichier.
+   Ordre de recherche : le dossier du lien qu'il a envoye, puis le chemin
+   habituel, puis tout le OneDrive. Aucune saisie n'est demandee.
+   =============================================================== */
+const OD_API = 'https://onedrive.live.com/_api/v2.1';
+const OD_DRIVE = 'EE194D2BD0823B7A';                                   // compte OneDrive personnel
+const OD_SILO_ID = 'EE194D2BD0823B7A!se5ea0c74e5c54861aaa914b8d0688aea'; // dossier du lien partage (ANAS/CLIENT/SILO)
+const OD_FOLDER = 'ANAS/CLIENT/SILO';                                  // chemin habituel
+const OD_FILE_LIV = 'LIVRAISON_RECEPTION_CAMIONS_WAGONS_2026.xlsx';
+const OD_FILE_ETAT = 'ETAT LES SILO.xlsx';
+
+/* Extrait « COMPTE!ELEMENT » d'un lien OneDrive ou d'un identifiant brut. */
+function odItemId(v) {
+  if (!v) return '';
+  let s = String(v).trim();
+  try { s = decodeURIComponent(s); } catch (e) { }
+  const m = s.match(/([0-9A-Fa-f]{16})!(s[0-9a-f]{32})/);
+  return m ? (m[1].toUpperCase() + '!' + m[2]) : '';
+}
+function odLooksLikeLink(v) { return /^https?:\/\//i.test(String(v || '').trim()); }
+
+async function odJson(path) {
+  const raw = await netGetText(OD_API + path);
+  let j;
+  try { j = JSON.parse(raw); } catch (e) { throw new Error('OneDrive n’a pas répondu correctement'); }
+  if (j && j.error) throw new Error('OneDrive a refusé la demande');
+  return j;
+}
+/* Enfants d'un dossier, par identifiant ('root' pour la racine). */
+async function odChildrenOfId(cid, id) {
+  const j = await odJson('/drives/' + cid + '/items/' + encodeURIComponent(id || 'root') + '/children?select=id,name,size,folder,file');
+  return j.value || [];
+}
+async function odChildren(cid, folderPath) {
+  const p = folderPath
+    ? '/root:/' + folderPath.split('/').filter(Boolean).map(encodeURIComponent).join('/') + ':/children'
+    : '/root/children';
+  const j = await odJson('/drives/' + cid + p + '?select=id,name,size,folder,file');
+  return j.value || [];
+}
+async function odItem(cid, id) {
+  return await odJson('/drives/' + cid + '/items/' + encodeURIComponent(id) + '?select=id,name,size,folder,file');
+}
+function odPick(kids, fileName) {
+  const t = String(fileName).toLowerCase();
+  return kids.filter(function (k) { return String(k.name || '').toLowerCase() === t; })[0] || null;
+}
+/* Descend dossier par dossier jusqu'au classeur, par son nom. */
+async function odFind(cid, folderPath, fileName) {
+  let cur = '';
+  const segs = String(folderPath || '').split('/').filter(Boolean);
+  for (const seg of segs) {
+    const kids = await odChildren(cid, cur);
+    const f = kids.filter(function (k) { return String(k.name || '').toLowerCase() === seg.toLowerCase(); })[0];
+    if (!f) return null;
+    cur = cur ? cur + '/' + f.name : f.name;
+  }
+  return odPick(await odChildren(cid, cur), fileName);
+}
+async function odFindAny(cid, folderPath, fileName) {
+  const base = String(folderPath || '').replace(/^\/+|\/+$/g, '');
+  const tries = [base, 'Documents 1/' + base, 'Documents/' + base];
+  for (const p of tries) {
+    try { const f = await odFind(cid, p, fileName); if (f) return f; } catch (e) { }
+  }
+  return null;
+}
+/* Cherche le classeur partout dans le OneDrive (largeur d'abord, borné). */
+async function odSearchDrive(cid, fileName) {
+  const queue = [{ id: 'root', depth: 0 }];
+  let seen = 0;
+  while (queue.length && seen < 400) {
+    const cur = queue.shift(); seen++;
+    let kids = [];
+    try { kids = await odChildrenOfId(cid, cur.id); } catch (e) { continue; }
+    const hit = odPick(kids, fileName);
+    if (hit) return hit;
+    if (cur.depth < 6) {
+      for (const k of kids) if (k.folder && k.id) queue.push({ id: k.id, depth: cur.depth + 1 });
+    }
+  }
+  return null;
+}
+/* Octets d'un classeur : identifiant -> adresse signee -> fichier. */
+async function odBytes(cid, itemId) {
+  const meta = await odItem(cid, itemId);
+  const du = meta['@content.downloadUrl'];
+  if (!du) throw new Error('OneDrive n’a pas donné l’adresse du fichier');
+  const u8 = await netGet(du);
+  if (u8.length > 2 && u8[0] === 0x3C && u8[1] === 0x21) throw new Error('OneDrive a renvoyé une page au lieu du fichier');
+  return { bytes: u8, name: meta.name || '', size: meta.size || u8.length };
+}
+/* Localise un classeur : lien collé, dossier du lien, chemin, puis tout le drive. */
+async function odLocate(cid, pastedLink, fileName) {
+  const id = odItemId(pastedLink);
+  if (id) return { id: id, how: 'lien' };
+  if (pastedLink && odLooksLikeLink(pastedLink)) return null;   // lien illisible : on ne devine pas
+  try {
+    const kids = await odChildrenOfId(cid, OD_SILO_ID);
+    const hit = odPick(kids, fileName);
+    if (hit) return { id: hit.id, how: 'dossier' };
+  } catch (e) { }
+  const byPath = await odFindAny(cid, (S.settings && S.settings.drivePath) || OD_FOLDER, fileName);
+  if (byPath) return { id: byPath.id, how: 'chemin' };
+  const bySearch = await odSearchDrive(cid, fileName);
+  if (bySearch) return { id: bySearch.id, how: 'recherche' };
+  return null;
+}
+/* Les deux classeurs, sans rien demander à l'utilisateur. */
+async function odResolveWorkbooks() {
+  const s = S.settings || {};
+  const cid = OD_DRIVE;
+  const res = { cid: cid, liv: '', etat: '', notes: [] };
+  const liv = await odLocate(cid, s.syncUrl, OD_FILE_LIV);
+  if (!liv) throw new Error('Classeur des camions introuvable dans votre OneDrive');
+  res.liv = liv.id;
+  const etat = await odLocate(cid, s.siloUrl, OD_FILE_ETAT);
+  if (!etat) res.notes.push('état des silos introuvable');
+  else res.etat = etat.id;
+  return res;
+}
+
+/* Lit un fichier texte (manifeste) dans le dossier partage public. */
+async function odPublicText(link, fileName) {
+  const loc = await odPublicLocate(link, fileName);
+  if (!loc) throw new Error('fichier ' + fileName + ' absent du dossier partagé');
+  const b = await odPublicBytes(loc);
+  return bytesToText(b.bytes);
+}
+
+/* ---------- telechargement par le navigateur de la coque ----------
+   Microsoft ne livre le classeur qu'a un vrai navigateur : la page de
+   partage doit s'ouvrir (le lien est alors valide) puis le fichier se
+   telecharge. La coque fait cela pour nous et rend les octets en base64. */
+function dlBridge() {
+  if (typeof window === 'undefined') return null;
+  if (window.FINALOG_DL && typeof window.FINALOG_DL.get === 'function') return window.FINALOG_DL;
+  return null;
+}
+async function nativeDownload(url) {
+  const b = dlBridge();
+  if (!b) throw new Error('téléchargement indisponible sur cet appareil');
+  const id = 'd' + Math.random().toString(36).slice(2);
+  window.__dlResolve = window.__dlResolve || {};
+  let settle = null;
+  const cb = new Promise(function (resolve, reject) { settle = { resolve: resolve, reject: reject }; });
+  window.__dlResolve[id] = function (b64, err) {
+    delete window.__dlResolve[id];
+    if (err) settle.reject(new Error(String(err)));
+    else settle.resolve(b64ToBytes(b64));
+  };
+  const r = b.get(url, id);
+  if (r && typeof r.then === 'function') {
+    const res = await r;
+    delete window.__dlResolve[id];
+    if (res && res.base64) return b64ToBytes(res.base64);
+    if (typeof res === 'string') return b64ToBytes(res);
+    throw new Error((res && res.error) || 'téléchargement échoué');
+  }
+  return await cb;
+}
+function dlLink(link) {
+  const u = String(link || '').trim();
+  if (!u) return '';
+  return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+}
+
+</script>
+</body>
+</html>
